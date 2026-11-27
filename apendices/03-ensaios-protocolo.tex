@@ -6,7 +6,7 @@
 
 Este apêndice registra o ensaio de robustez do protocolo de comunicação (caso I2 do Quadro~\ref{qua:testes-integracao}), executado sobre o STM32F767ZI em 7 de outubro de 2026, por meio de um \textit{script} no \textit{host} conectado à porta serial virtual do ST-LINK.
 O \textit{script} estabelece a conexão, leva o dispositivo a cada um dos quatro modos do protocolo --- conexão, ocioso, transferência e depuração (Seção~\ref{sec:protocolo}) ---, envia em cada um pacotes malformados e compara o código de \textit{NACK} recebido com o previsto para a categoria de erro.
-As categorias são: comando inexistente no modo; tamanho do pacote inconsistente com o do comando; CRC16 incorreto; identificador de dispositivo diferente do do alvo; e, para os comandos que a têm, violação de faixa de um campo (carga útil de \texttt{DATA\_PACKET} acima de 256 \textit{bytes}, nível de \textit{debounce} fora de 1 a 10 e 17ª variável na lista de monitoração, que comporta 16).
+As categorias são: comando inexistente no modo; tamanho do pacote inconsistente com o do comando; CRC16 incorreto; identificador de dispositivo diferente do esperado pelo alvo; e, para os comandos que a têm, violação de faixa de um campo (carga útil de \texttt{DATA\_PACKET} acima de 256 \textit{bytes}, nível de \textit{debounce} fora de 1 a 10 e 17ª variável na lista de monitoração, que comporta 16).
 Cada categoria de cada comando tem um código de \textit{NACK} próprio, de modo que a resposta identifica sem ambiguidade a condição rejeitada.
 
 Os 52 casos foram rejeitados com o código esperado, e os Quadros~\ref{qua:ape-i2-conexao} a~\ref{qua:ape-i2-depuracao} apresentam os códigos obtidos por modo.

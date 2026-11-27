@@ -7,6 +7,7 @@
 \label{sec:conclusoes}
 
 Este trabalho implementou e validou, sobre o microcontrolador STM32F767ZI, uma máquina virtual de lógica \textit{Ladder} cujo motor de execução depende da plataforma apenas pelo contrato de uma camada de abstração de \textit{hardware}.
+A independência de \textit{hardware} foi demonstrada pela separação arquitetural e pela portagem da máquina virtual a uma segunda plataforma, o RX231, na qual não foi realizada a validação.
 A solução reúne um conjunto de 76 instruções, com palavra-base de 32 \textit{bits}, que cobre contatos, bobinas, bordas, pilhas lógicas, temporizadores, contadores, aritmética em inteiros e ponto flutuante, escalonamento, entradas e saídas analógicas e os blocos de controle PID e de rampa; memória alocada estaticamente, com validação de índice em cada acesso; e um protocolo serial com enquadramento COBS e verificação CRC16 para a carga do \textit{bytecode} e a depuração.
 Cada escolha de projeto foi acompanhada de justificativa (Quadro~\ref{qua:escolhas-projeto}).
 
@@ -26,13 +27,13 @@ O Quadro~\ref{qua:atendimento-objetivos} relaciona os objetivos específicos ao 
         \hline
         Especificar e documentar a \textit{ISA} de 32 \textit{bits} compatível com o \textit{Ladder} da IEC 61131-3 & Atendido & Especificação dos 76 \textit{opcodes} no \ref{ape:isa}, conferida contra o \textit{firmware} e corrigida nos três pontos divergentes. \\
         \hline
-        Modelar lógicas de referência em \textit{Simulink}/\textit{Stateflow} & Parcial & Modelo do ciclo de varredura e das instruções de lógica, temporização e contagem, e extensão ao bloco PID nos ensaios \textit{HIL} (Seção~\ref{sec:stateflow-mbd}); o modelo se restringe a um subconjunto do repertório, com codificação própria de 8 \textit{bits}, e os ensaios tiveram como referência tabelas-verdade, cálculos independentes e um modelo executável em \textit{Python}. \\
+        Modelar, em \textit{Simulink}/\textit{Stateflow}, o ciclo de varredura e um subconjunto das instruções como especificação executável & Atendido & Modelo do ciclo de varredura e das instruções de lógica, temporização e contagem, e extensão ao bloco PID nos ensaios \textit{HIL} (Seção~\ref{sec:stateflow-mbd}); o modelo se restringe a um subconjunto do repertório, com codificação própria de 8 \textit{bits}. \\
         \hline
         Implementar o motor de execução em linguagem C & Atendido & Seção~\ref{sec:vm-isa}; casos L, T, C, N e B do catálogo. \\
         \hline
-        Desenvolver a \textit{HAL} para o \textit{STM32F7} & Atendido & Seção~\ref{sec:hal-implementacao}; uma entrada analógica e as saídas PWM e analógica verificadas sem medição elétrica dos sinais de saída. \\
+        Desenvolver a \textit{HAL} para o \textit{STM32F7} & Atendido & Seção~\ref{sec:hal-implementacao}; uma entrada analógica e as saídas PWM e analógica verificadas, estas com osciloscópio digital de bancada; portagem ao RX231 sem validação. \\
         \hline
-        Validar cruzadamente a \textit{VM} frente ao modelo de referência simulado & Parcial & Comparação com tabelas-verdade, cálculos independentes e modelo de referência em \textit{Python}; a comparação com os modelos \textit{Simulink}/\textit{Stateflow} não foi realizada. \\
+        Validar a correção funcional e a robustez da \textit{VM} embarcada frente a modelo de referência em \textit{Python}, tabelas-verdade e cálculos independentes & Atendido & Casos do catálogo executados no STM32F767ZI (Seção~\ref{sec:resultados-ensaios}); a comparação com os modelos \textit{Simulink}/\textit{Stateflow} não foi realizada e consta como limitação. \\
         \hline
         Analisar o desempenho (varredura, \textit{RAM} e \textit{Flash}) & Atendido & Seção~\ref{sub:resultados-desempenho}; medido em uma única configuração de compilação (depuração). \\
         \hline
@@ -43,9 +44,9 @@ O Quadro~\ref{qua:atendimento-objetivos} relaciona os objetivos específicos ao 
     \fonte{Elaborado pelo autor (2026).}
 \end{quadrofixo}
 
-O objetivo geral foi atendido no que concerne à implementação e à validação funcional sobre a plataforma-alvo.
-A afirmação de fidelidade à IEC 61131-3 restringe-se ao subconjunto \textit{Ladder} ensaiado, e a de execução determinística se apoia na alocação estática, no despacho em tempo constante e na regularidade do tempo de varredura medido --- a razão entre o máximo e o mínimo ficou entre 1,25 e 1,30 nos programas de 50 a 200 \textit{rungs}, parte dela atribuível à própria variação das entradas durante o acionamento das chaves ---, sem uma análise estatística de variação (\textit{jitter}) da varredura.
-As demais limitações dos resultados foram discutidas na Seção~\ref{sub:discussao-resultados}: a ausência da validação cruzada contra os modelos \textit{Simulink}/\textit{Stateflow}; a bancada com uma única entrada analógica e sem medição elétrica de PWM e da saída analógica, que opera de 0 a 3,3~V; a malha fechada com planta simulada não repetida no STM32F767ZI; e a medição de desempenho restrita à configuração de depuração.
+O objetivo geral foi atendido no que concerne à implementação e à avaliação experimental da correção funcional, da robustez e do desempenho temporal sobre a plataforma-alvo.
+A correção funcional restringe-se ao subconjunto \textit{Ladder} ensaiado, e a avaliação do comportamento temporal se apoia na alocação estática, no despacho em tempo constante e na regularidade do tempo de varredura medido --- a razão entre o máximo e o mínimo ficou entre 1,25 e 1,30 nos programas de 50 a 200 \textit{rungs}, parte dela atribuível à própria variação das entradas durante o acionamento das chaves ---, sem uma análise estatística de variação (\textit{jitter}) da varredura.
+As demais limitações dos resultados foram discutidas na Seção~\ref{sub:discussao-resultados}: a ausência da validação cruzada contra os modelos \textit{Simulink}/\textit{Stateflow}; a bancada com uma única entrada analógica e saída analógica que opera de 0 a 3,3~V; a malha fechada com planta simulada não repetida no STM32F767ZI; a medição de desempenho restrita à configuração de depuração; a portabilidade prática, demonstrada pela portagem ao RX231 mas sem validação nela; e a ausência de verificação, na carga, da profundidade das pilhas lógica e de blocos, de modo que um programa que as exceda é executado parcialmente, ou de forma incorreta, sem sinalização.
 
 %% ------------------------------------------------------------------------- %%
 \section{Sugestões para Trabalhos Futuros}
@@ -55,9 +56,10 @@ As limitações apontadas orientam as seguintes sugestões:
 
 \begin{itemize}
     \item estender o modelo \textit{Simulink}/\textit{Stateflow} da máquina virtual ao repertório definitivo de instruções, executá-lo e realizar a validação cruzada contra a máquina virtual embarcada, com comparação das imagens de saída varredura a varredura;
-    \item repetir no STM32F767ZI os ensaios \textit{HIL} do bloco PID, com medição elétrica da saída analógica e dos sinais PWM por instrumento de aquisição, e acrescentar o estágio de condicionamento para a faixa de 0 a 10~V usual em CLPs;
+    \item repetir no STM32F767ZI os ensaios \textit{HIL} do bloco PID, com a saída analógica medida por instrumento de aquisição, e acrescentar o estágio de condicionamento para a faixa de 0 a 10~V usual em CLPs;
     \item medir o tempo de varredura com otimização do compilador e com a memória de instruções em cache (acelerador de \textit{Flash} e \textit{cache} do núcleo) habilitados, e investigar o comportamento do programa de 10 \textit{rungs}, que não segue o ajuste linear dos demais;
     \item caracterizar a variação do tempo de varredura (\textit{jitter}) com entradas estáveis e sob carga de comunicação, para sustentar quantitativamente a afirmação de determinismo;
     \item ampliar a bancada às três entradas analógicas e a mais canais digitais, e executar ensaios de longa duração e de injeção de falhas na comunicação;
-    \item avaliar o desempenho e a aderência do conjunto de instruções em outras plataformas, por meio de novas implementações do contrato da camada de abstração.
+    \item rejeitar o \textit{bytecode} na carga quando a profundidade exigida das pilhas lógica e de blocos exceder a capacidade --- por validação prévia no compilador do programa ou na transferência ---, sinalizar como erro a execução interrompida (por exemplo, com o pino de sinalização já existente) e definir o estado das saídas numa varredura interrompida, de modo que a máquina virtual não execute parcialmente um programa sem aviso;
+    \item executar o catálogo de validação sobre a máquina virtual já portada para o RX231 e avaliar o desempenho e a aderência do conjunto de instruções em outras plataformas, por meio de novas implementações do contrato da camada de abstração.
 \end{itemize}

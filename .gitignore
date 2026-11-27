@@ -5,6 +5,7 @@
 *.toc
 *.lof
 *.lot
+*.loq
 *.bbl
 *.bcf
 *.blg

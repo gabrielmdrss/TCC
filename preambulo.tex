@@ -1,9 +1,9 @@
 % ---------------------------------------------------------------------------- %
 % Pacotes
 \usepackage[T1]{fontenc}
-\usepackage[brazil]{babel}           % define a linguagem padrão
+\usepackage[brazilian]{babel}        % define a linguagem padrão
 \usepackage[utf8x]{inputenc}
-\usepackage[scaled]{helvet}          % Arial (via Helvetica, equivalente Type1) — Quadro 2.3.3 do manual IFPB-CG
+\usepackage{helvet}                  % Arial (via Helvetica, equivalente Type1), tamanho 12 sem redução — seção 2.3.3 do manual IFPB-CG
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage[pdftex]{graphicx}           % usamos arquivos pdf/png como figuras
 \usepackage{setspace}                   % espaçamento flexível
@@ -18,12 +18,26 @@
 \captionsetup{skip=8pt}                 % distância entre a legenda e a tabela/figura
 \usepackage{newfloat}                   % ambiente "quadro": conteúdo textual/qualitativo (NBR 14724; IBGE reserva "tabela" a dados numéricos)
 \DeclareFloatingEnvironment[fileext=loq,listname={Lista de Quadros},name=Quadro,within=chapter]{quadro}
-\usepackage[usenames,svgnames,dvipsnames]{xcolor}
-\usepackage[a4paper,top=2.54cm,bottom=2.0cm,left=2.0cm,right=2.54cm]{geometry} % margens
+\usepackage[svgnames,dvipsnames]{xcolor}
+\usepackage[a4paper,top=3cm,bottom=2cm,left=3cm,right=2cm,headheight=14pt,headsep=14pt]{geometry} % margens: seção 2.3.1 do manual IFPB-CG (superior e esquerda 3 cm; inferior e direita 2 cm)
 \usepackage[pdftex,plainpages=false,pdfpagelabels,pagebackref,colorlinks=true,citecolor=black,linkcolor=black,urlcolor=black,filecolor=black,bookmarksopen=true]{hyperref} % links em preto
 \usepackage[all]{hypcap}                % soluciona o problema com o hyperref e capitulos
 \renewcommand*{\hypcapspace}{0pt}       % sem folga extra entre a legenda e a linha de fonte
 \usepackage{indentfirst}                % recuo também no primeiro parágrafo após título (norma ABNT)
+\setlength{\parindent}{2cm}             % recuo da primeira linha do parágrafo (seção 2.3.3 do manual IFPB-CG)
+\setlength{\emergencystretch}{2em}      % evita linhas que ultrapassam a margem direita quando não há ponto de quebra
+
+% Numeração de página no canto superior direito, a 2 cm da borda superior (seção 2.3.4 do manual
+% IFPB-CG). Sem cabeçalho corrente: só o número. Redefine o estilo "plain", também usado na
+% primeira página de cada capítulo.
+\makeatletter
+\renewcommand{\ps@plain}{%
+    \let\@mkboth\@gobbletwo
+    \let\@oddfoot\@empty
+    \let\@evenfoot\@empty
+    \def\@oddhead{\hfill\thepage}%
+    \let\@evenhead\@oddhead}
+\makeatother
 
 \usepackage{color} % colorir texto
 \usepackage{xcolor}
@@ -65,7 +79,7 @@
 % (1,5), não um vão maior.
 \usepackage{titlesec}
 \titleformat{\chapter}[hang]{\normalfont\bfseries}{\thechapter}{1em}{\MakeUppercase}
-\titleformat{name=\chapter,numberless}[block]{\normalfont\bfseries\centering}{}{0pt}{}
+\titleformat{name=\chapter,numberless}[block]{\normalfont\bfseries\centering}{}{0pt}{\MakeUppercase}
 \titleformat{\section}{\normalfont}{\thesection}{1em}{\MakeUppercase}
 \titleformat{\subsection}{\normalfont\bfseries}{\thesubsection}{1em}{}
 \titleformat{\subsubsection}{\normalfont}{\thesubsubsection}{1em}{}
@@ -130,14 +144,9 @@ abnt-and-type=e,% separador de autores com ´e´
 bibjustif,% bibliografia justificada no final
 abnt-etal-cite=3]{abntex2cite}
 % No caso, a 6023 diz que se deve usar ‘et al.’ para mais de três autores, ou seja, a partir de quatro autores. Então, usarei abnt-etal-cite=3
-\usepackage{cite}%%% NOVO
-
-% ------------ colocar o [fulanclearo 2002] antes da descricao de referencia bibliografica
-\makeatletter
-\renewcommand\@biblabel[1]{[#1]~}% colocar citação na frente da lista de bibliografia
-\renewcommand\citepunct{;~}%%% NOVO
-%\renewcommand{\@biblabel}[1]{[\textbf{#1}]~}
-\makeatother
-\citebrackets[] % fazer com que as citacoes dentro do texto virem colchetes
+% O pacote "cite" foi retirado: ele substituía o \cite do abntex2cite e imprimia o rótulo entre colchetes.
+% A lista de referências fica sem rótulo, alinhada à margem esquerda (seção 3.1 do manual IFPB-CG).
+% Citações no padrão autor-data entre parênteses, com o sobrenome em maiúsculas dentro dos parênteses:
+% (SANTOS, 2012), conforme a seção 3.1 do manual IFPB-CG e a NBR 10520. (Sem \citebrackets.)
 % -------------------------------------------------------
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

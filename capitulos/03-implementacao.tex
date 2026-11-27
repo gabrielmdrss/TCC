@@ -22,21 +22,16 @@ Cada escolha de projeto é acompanhada de sua justificativa, reunidas no Quadro~
 \newenvironment{quadrofixo}{\begin{figurafixa}}{\end{figurafixa}}
 \newenvironment{tabelafixa}{\begin{figurafixa}}{\end{figurafixa}}
 
-% Figura de captura de tela (Simulink/Stateflow): usa figuras/<nome>.png quando existir;
-% caso contrário, mostra um espaço reservado, para que o documento compile sem a imagem.
+% Figura de captura de tela (Simulink/Stateflow): figuras/<nome>.png, limitada à largura do texto e à altura #2.
 \providecommand{\figuraImagem}[3]{%
-    \IfFileExists{figuras/#1.png}{%
-        \includegraphics[width=\textwidth,height=#2,keepaspectratio]{#1}}{%
-        \begin{tikzpicture}
-            \node[draw, dashed, thick, fill=gray!8, text width=0.8\textwidth, minimum height=#2, align=center, font=\small] {\textbf{[Imagem a inserir]}\\\texttt{figuras/#1.png}\\[2pt]#3};
-        \end{tikzpicture}}}
+    \includegraphics[width=\textwidth,height=#2,keepaspectratio]{#1}}
 
 %% ------------------------------------------------------------------------- %%
 \section{Visão Geral da Arquitetura Implementada}
 \label{sec:visao-geral-implementacao}
 
 A solução é organizada em quatro módulos sobrepostos a uma fronteira de portabilidade, como mostra a Figura~\ref{fig:arquitetura-geral}.
-O módulo de máquina virtual reúne o motor de execução e o conjunto de instruções; o módulo de mapas de memória guarda o estado de todos os elementos endereçáveis pelo programa (entradas, saídas, memórias auxiliares, temporizadores, contadores, blocos de controle e registradores de dados); o módulo de comunicação implementa o protocolo com a ferramenta de \textit{host}; e a camada de abstração de \textit{hardware} concentra todo o acesso aos periféricos do microcontrolador.
+O módulo de máquina virtual reúne o motor de execução e o conjunto de instruções; o módulo de mapas de memória guarda o estado de todos os elementos endereçáveis pelo programa (entradas, saídas, memórias auxiliares, temporizadores, contadores, blocos de controle e registradores de dados); o módulo de comunicação implementa o protocolo com a ferramenta de \textit{host}, com verificação de integridade por redundância cíclica de 16 \textit{bits} (\textit{Cyclic Redundancy Check}, CRC16); e a camada de abstração de \textit{hardware} concentra todo o acesso aos periféricos do microcontrolador.
 O programa do usuário é compilado para \textit{bytecode}, transferido ao dispositivo pelo protocolo serial e armazenado como dado somente leitura, de modo que a lógica de aplicação nunca acessa periféricos diretamente: ela é apenas percorrida pela máquina virtual, e esta, por sua vez, só interage com o \textit{hardware} através do contrato da camada de abstração.
 Essa fronteira única entre o motor de execução e o microcontrolador é o que torna o motor de execução independente da plataforma, conforme discutido na Seção~\ref{sec:fundamentos-solucao}.
 
@@ -59,15 +54,17 @@ Essa fronteira única entre o motor de execução e o microcontrolador é o que 
         \draw[seta] (hal) -- (mcu);
         \draw[seta, <->] (com) -- node[rotulo, above] {serial} (host);
     \end{tikzpicture}
-    \captionof{figure}{Visão geral dos módulos do firmware e fronteira de portabilidade}
+    \captionof{figure}{Visão geral dos módulos do \textit{firmware} e fronteira de portabilidade}
     \label{fig:arquitetura-geral}
 
     \fonte{Elaborado pelo autor (2026).}
 \end{figurafixa}
 
-O laço principal do firmware repete indefinidamente quatro etapas: a leitura das entradas físicas com filtro de \textit{debounce} configurável, a execução de uma varredura completa do \textit{bytecode} pela máquina virtual, a aplicação da imagem de saídas ao \textit{hardware} e o atendimento da comunicação.
-Esse ciclo de varredura (\textit{scan cycle}) reproduz, em software, o funcionamento cíclico de um CLP descrito na Seção~\ref{sec:tema} \cite{bolton:2015}.
+O laço principal do \textit{firmware} repete indefinidamente quatro etapas: a leitura das entradas físicas com filtro de \textit{debounce} configurável, a execução de uma varredura completa do \textit{bytecode} pela máquina virtual, a aplicação da imagem de saídas ao \textit{hardware} e o atendimento da comunicação.
+Esse ciclo de varredura (\textit{scan cycle}) reproduz, em \textit{software}, o funcionamento cíclico de um CLP descrito na Seção~\ref{sec:tema} \cite{bolton:2015}.
 O Quadro~\ref{qua:recursos} reúne a capacidade dos recursos disponíveis ao programa do usuário, todos definidos por constantes de compilação e, portanto, ajustáveis sem alteração do motor de execução.
+Os temporizadores e os contadores seguem os tipos da norma IEC 61131-3 \cite{iec:2025}: \textit{Timer On-Delay} (TON), \textit{Timer Off-Delay} (TOF) e \textit{Timer Pulse} (TP); \textit{Count Up} (CTU), \textit{Count Down} (CTD) e \textit{Count Up/Down} (CTUD).
+As saídas de modulação por largura de pulso (\textit{Pulse-Width Modulation}, PWM) têm \textit{duty} e frequência programáveis.
 
 \begin{quadrofixo}
     \centering
@@ -100,12 +97,13 @@ O Quadro~\ref{qua:recursos} reúne a capacidade dos recursos disponíveis ao pro
 
 
 %% ------------------------------------------------------------------------- %%
-\section{Modelagem em Simulink/Stateflow segundo Model-Based Design}
+\section{Modelagem em Simulink/Stateflow}
 \label{sec:stateflow-mbd}
 
 A metodologia de \textit{Model-Based Design}, fundamentada na Seção~\ref{sec:fundamentos-solucao}, prescreve que o comportamento esperado do sistema seja descrito por um modelo executável antes da implementação, e que esse modelo sirva de referência para validar o código dela resultante \cite{nicolescu:2009}.
-Por essa razão, a modelagem é a primeira etapa da implementação: precede o desenvolvimento do \textit{firmware} e independe do microcontrolador, de modo que as decisões nela tomadas --- a estrutura do ciclo de varredura, a separação entre busca, decodificação e execução, e o estado que cada instrução manipula --- orientam a organização da máquina virtual descrita nas seções seguintes.
-Os modelos em \textit{Simulink}/\textit{Stateflow} cumprem, neste trabalho, três papéis: especificam, de forma executável, o comportamento da máquina virtual como um todo (Subseção~\ref{sub:modelo-vm}); servem de referência para a validação cruzada da máquina virtual embarcada (Seção~\ref{sec:validacao-testes}); e reproduzem, em malha aberta, as plantas dos ensaios \textit{Hardware-in-the-Loop} do bloco PID, extensão da abordagem voltada à simulação com o \textit{hardware} e não à modelagem do bloco (Subseção~\ref{sub:modelo-pid}).
+Este trabalho adota apenas parte dessa abordagem: o modelo precede e orienta a implementação, mas cobre um subconjunto do repertório e não foi empregado para gerar código nem executado como referência da validação (Subseção~\ref{sub:modelo-vm}).
+Nessa linha, a modelagem é a primeira etapa da implementação: precede o desenvolvimento do \textit{firmware} e independe do microcontrolador, de modo que as decisões nela tomadas --- a estrutura do ciclo de varredura, a separação entre busca, decodificação e execução, e o estado que cada instrução manipula --- orientam a organização da máquina virtual descrita nas seções seguintes.
+Os modelos em \textit{Simulink}/\textit{Stateflow} cumprem, neste trabalho, três papéis: especificam, de forma executável, o comportamento da máquina virtual como um todo (Subseção~\ref{sub:modelo-vm}); fundamentam um procedimento de validação cruzada com a máquina virtual embarcada, descrito adiante e não executado neste trabalho (Subseção~\ref{sub:modelo-vm}); e reproduzem, em malha aberta, as plantas dos ensaios \textit{Hardware-in-the-Loop} (\textit{HIL}) do bloco PID, extensão da abordagem voltada à simulação com o \textit{hardware} e não à modelagem do bloco (Subseção~\ref{sub:modelo-pid}).
 
 %% ------------------------------------------------------------------------- %%
 \subsection{Modelo da máquina virtual}
@@ -154,7 +152,7 @@ Assim, a semântica de cada instrução fica legível diretamente no diagrama e 
 
 \begin{figurafixa}
     \centering
-    \figuraImagem{stateflow-unidade-temporizadores}{11cm}{Interior da unidade de temporizadores, com os estados das instruções \textit{TON}, \textit{TOF} e \textit{TP} e seus fluxogramas de decisão}
+    \figuraImagem{stateflow-unidade-temporizadores}{15cm}{Interior da unidade de temporizadores, com os estados das instruções \textit{TON}, \textit{TOF} e \textit{TP} e seus fluxogramas de decisão}
     \captionof{figure}{Unidade de temporizadores no \textit{chart} \textit{Stateflow}}
     \label{fig:stateflow-unidade}
 
@@ -197,8 +195,8 @@ O modelo foi construído antes do \textit{firmware}, com uma codificação de in
 A \textit{ISA} definitiva (\ref{ape:isa}) amplia o repertório, adota a palavra-base de 32 \textit{bits} e acrescenta, entre outros, as bordas, a aritmética, os blocos de controle e as entradas e saídas analógicas; a equivalência entre os dois repertórios é a que o Quadro~\ref{qua:correspondencia-modelo} registra na estrutura, e não nos códigos de operação.
 Diferem também a profundidade da pilha lógica, de 8 posições no modelo e de 16 na implementação, e a temporização: no modelo, o acumulador do temporizador conta varreduras, ao passo que no \textit{firmware} a contagem deriva da base de tempo do sistema.
 
-O procedimento de validação cruzada, análogo ao de Duggan et al. \cite{duggan:2022}, aplica o mesmo vetor de estímulos ao modelo simulado e à máquina virtual em execução, registra a imagem de saídas de cada varredura e compara os dois resultados, com as transições de estado --- e não apenas o valor final --- incluídas na comparação.
-Nos ensaios sobre o STM32F767ZI (Seção~\ref{sec:validacao-testes}), o papel de modelo semântico executável, como o empregado por Sadolewski e Trybus \cite{sadolewski:2024}, foi exercido por um modelo de referência em \textit{Python}, que reproduz a semântica do conjunto de instruções definitivo; a comparação sistemática com o modelo \textit{Simulink}/\textit{Stateflow} não foi realizada e consta como sugestão de trabalho futuro (Seção~\ref{sec:futuros}), restrita, pelas diferenças apontadas, ao subconjunto comum aos dois repertórios --- contatos, lógica booleana e bobinas.
+O procedimento de validação cruzada, análogo ao de \citeonline{duggan:2022}, aplica o mesmo vetor de estímulos ao modelo simulado e à máquina virtual em execução, registra a imagem de saídas de cada varredura e compara os dois resultados, com as transições de estado --- e não apenas o valor final --- incluídas na comparação.
+Nos ensaios sobre o STM32F767ZI (Seção~\ref{sec:validacao-testes}), o papel de modelo semântico executável, como o empregado por \citeonline{sadolewski:2024}, foi exercido por um modelo de referência em \textit{Python}, que reproduz a semântica do conjunto de instruções definitivo; a comparação sistemática com o modelo \textit{Simulink}/\textit{Stateflow} não foi realizada e consta como sugestão de trabalho futuro (Seção~\ref{sec:futuros}), restrita, pelas diferenças apontadas, ao subconjunto comum aos dois repertórios --- contatos, lógica booleana e bobinas.
 
 %% ------------------------------------------------------------------------- %%
 \subsection{Extensão ao bloco PID e ensaios \textit{HIL}}
@@ -210,7 +208,7 @@ O mesmo modelo de planta é reproduzido em \textit{Simulink}, em malha aberta e 
 
 \begin{figurafixa}
     \centering
-    \figuraImagem{simulink-hil-planta}{6.5cm}{Modelo \textit{Simulink} da planta de primeira ordem rápida, em malha aberta: degrau de potência, ganho, temperatura ambiente, chave entre as constantes de tempo de aquecimento e resfriamento, integrador e saturação}
+    \includegraphics[width=0.95\textwidth,trim=0 120 0 25,clip]{simulink-hil-planta}
     \captionof{figure}{Modelo \textit{Simulink} da planta de primeira ordem rápida dos ensaios \textit{HIL}, em malha aberta}
     \label{fig:simulink-hil}
 
@@ -268,13 +266,14 @@ Da parte de modelagem, a máquina de modos do bloco PID é inteiramente especifi
 \section{Plataforma-Alvo}
 \label{sec:plataforma-alvo}
 
-A implementação tem como alvo o microcontrolador STM32F767ZI, de núcleo \textit{Arm Cortex-M7} com frequência de até 216 MHz e unidade de ponto flutuante \cite{st:ds11532}.
+A implementação tem como alvo o microcontrolador STM32F767ZI, de núcleo \textit{Arm Cortex-M7} com frequência de até 216 MHz e unidade de ponto flutuante (\textit{Floating-Point Unit}, FPU) \cite{st:ds11532}.
 Quatro requisitos da solução justificam essa escolha.
 O primeiro é a aritmética de ponto flutuante: 13 das instruções aritméticas e 6 das de comparação operam sobre \textit{F32}, e a unidade de ponto flutuante do núcleo as executa em \textit{hardware}, com tempo previsível e sem bibliotecas de emulação, o que preserva o determinismo discutido na Seção~\ref{sec:problema-literatura} \cite{liu:2000}.
-O segundo é a memória: o dispositivo oferece até 2 MB de \textit{Flash} e 512 KB de SRAM, incluindo memórias acopladas ao núcleo (128 KB de dados e 16 KB de instruções) destinadas a dados e rotinas críticas de tempo real \cite{st:ds11532}, o que permite alocar os mapas de memória e o laço de varredura em regiões de acesso previsível.
-O terceiro é a cobertura de periféricos: conversores analógico-digitais de 12 \textit{bits}, temporizadores, controladores de DMA, interfaces seriais atendem a todos os grupos de funções do contrato da camada de abstração (Seção~\ref{sec:hal-implementacao}) \cite{st:ds11532,st:rm0410}.
+O segundo é a memória: o dispositivo oferece até 2 MB de \textit{Flash} e 512 KB de memória estática de acesso aleatório (\textit{SRAM}), incluindo memórias acopladas ao núcleo (128 KB de dados e 16 KB de instruções) destinadas a dados e rotinas críticas de tempo real \cite{st:ds11532}, o que permite alocar os mapas de memória e o laço de varredura em regiões de acesso previsível.
+O terceiro é a cobertura de periféricos: conversores analógico-digitais (\textit{Analog-to-Digital Converter}, ADC) de 12 \textit{bits}, temporizadores, controladores de acesso direto à memória (\textit{Direct Memory Access}, DMA), interfaces seriais síncronas e assíncronas (\textit{USART}) e portas de entrada e saída de uso geral (\textit{GPIO}) atendem a todos os grupos de funções do contrato da camada de abstração (Seção~\ref{sec:hal-implementacao}) \cite{st:ds11532,st:rm0410}.
 O quarto é o ferramental: a placa NUCLEO-F767ZI integra o depurador/gravador ST-LINK, dispensando sonda externa e disponibilizando um canal serial para o \textit{host} \cite{st:um1974}, e a ferramenta \textit{STM32CubeMX} gera a inicialização dos periféricos a partir de uma descrição gráfica.
-Como o desempenho do núcleo é superior ao necessário para o interpretador, espera-se que o tempo de varredura seja determinado pelo tamanho do programa do usuário e não pelo custo de interpretação, hipótese verificada pelos ensaios de desempenho descritos na Seção~\ref{sec:validacao-testes}.
+Considerando a capacidade computacional do microcontrolador selecionado, espera-se que a máquina virtual apresente desempenho compatível com os requisitos temporais das aplicações consideradas.
+O tempo de varredura dependerá da quantidade e da natureza das instruções executadas, bem como dos custos associados à interpretação, ao acesso à memória e às operações de entrada e saída; os ensaios de desempenho (Subseção~\ref{sub:resultados-desempenho}) avaliam essa dependência.
 
 A Figura~\ref{fig:esboco-placa} apresenta o esboço, em blocos, da conexão entre a placa e o circuito de entradas e saídas, realizado pela plataforma didática MicroLAB descrita na Seção~\ref{sec:resultados-ensaios}.
 A atribuição individual de pinos adotada nos ensaios consta do Quadro~\ref{qua:pinagem} e não altera o contrato da camada de abstração.
@@ -385,7 +384,7 @@ O \ref{ape:isa} traz o tamanho de cada instrução.
         \node[campo, fill=corHAL, minimum width=0.88cm] at (6.16,-0.8) {res.};
         \node[campo, fill=corHAL, minimum width=3.52cm] at (7.04,-0.8) {reservado};
         \node[campo, fill=corHAL, minimum width=3.52cm] at (10.56,-0.8) {reservado};
-        \node[anchor=west, font=\scriptsize, align=left] at (0,-1.5) {D: \textit{bit} de depuração (1); opcode (7); tipo, índices, sub-tipo e instância (4 \textit{bits} cada);\\ TB: base de tempo (2); res.: reservado (2); reservado (8).};
+        \node[anchor=west, font=\scriptsize, align=left] at (0,-1.5) {D: \textit{bit} reservado (1); opcode (7); tipo, índices, sub-tipo e instância (4 \textit{bits} cada);\\ TB: base de tempo (2); res.: reservado (2); reservado (8).};
     \end{tikzpicture}
     \captionof{figure}{Formato da palavra-base de instrução (32 \textit{bits})}
     \label{fig:formato-instrucao}
@@ -484,7 +483,7 @@ Diferentemente da compilação para código nativo, na qual um erro de lógica e
 \label{sec:hal-implementacao}
 
 O contrato da camada de abstração expõe somente funções e tipos primitivos, organizados por grupo de periférico, e nenhum tipo do fabricante do microcontrolador aparece nessa interface: eles ficam confinados à implementação.
-É essa separação entre contrato e implementação que faz da camada o único ponto do firmware dependente do microcontrolador, e que reduz a adaptação a outra plataforma à reimplementação dela.
+É essa separação entre contrato e implementação que faz da camada o único ponto do \textit{firmware} dependente do microcontrolador, e que reduz a adaptação a outra plataforma à reimplementação dela.
 O Quadro~\ref{qua:hal} associa cada grupo de funções ao periférico do STM32F767ZI que o implementa.
 
 \begin{quadrofixo}
@@ -512,9 +511,12 @@ O Quadro~\ref{qua:hal} associa cada grupo de funções ao periférico do STM32F7
     \fonte{Elaborado pelo autor (2026), com base em \cite{st:ds11532,st:rm0410,st:um1974}.}
 \end{quadrofixo}
 
+Como indício prático da separação entre contrato e implementação, a máquina virtual também foi portada para uma segunda plataforma, o microcontrolador RX231.
+Essa portagem não foi acompanhada dos ensaios do catálogo de validação, executados apenas no STM32F767ZI: demonstram-se, assim, a separação arquitetural das dependências de \textit{hardware} e a viabilidade da portagem, mas não a validação funcional nem de desempenho na segunda plataforma.
+
 A implementação utiliza a biblioteca de \textit{HAL} fornecida pelo fabricante (\textit{STM32Cube HAL}), em vez do acesso direto a registradores (\textit{Low-Layer}), por dois motivos.
 O código de inicialização gerado pela ferramenta \textit{STM32CubeMX} reduz o risco de erro de configuração de registradores, cuja depuração consome tempo desproporcional ao ganho de desempenho da alternativa de baixo nível nesta aplicação; e, como a camada de abstração do projeto já é uma fronteira própria, o eventual sobrecusto da biblioteca do fabricante fica contido nela e não se propaga ao motor de execução.
-Interfaces de armazenamento externo e de USB não fazem parte do escopo desta monografia.
+Interfaces de armazenamento externo e de barramento serial universal (\textit{USB}) não fazem parte do escopo desta monografia.
 
 
 %% ------------------------------------------------------------------------- %%
@@ -528,7 +530,7 @@ O identificador de dispositivo presente em cada quadro permite ao \textit{firmwa
 Os pacotes de dados têm no máximo 512 \textit{bytes}, dos quais até 256 de carga útil.
 
 Os comandos organizam-se em três grupos: controle (confirmação positiva, confirmação negativa com código de erro e notificação de erro da máquina virtual), transferência (início, pacote de dados e fim) e depuração (início e fim, pausa e retomada, publicação e remoção de variáveis observadas, forçamento de valores e escrita direta em memória e registradores).
-O dispositivo mantém uma máquina de estados com três modos --- espera, transferência e depuração ---, e em cada um deles rejeita, com um código de \textit{NACK} específico, qualquer comando inválido, de tamanho inconsistente, com CRC incorreto ou destinado a outro identificador de \textit{hardware}.
+O dispositivo mantém uma máquina de estados com três modos --- espera, transferência e depuração ---, e em cada um deles rejeita, com um código de confirmação negativa (\textit{NACK}) específico, qualquer comando inválido, de tamanho inconsistente, com CRC incorreto ou destinado a outro identificador de \textit{hardware}.
 A Figura~\ref{fig:protocolo-sequencia} apresenta a sequência de uma transferência de \textit{bytecode}.
 A autenticação do \textit{host} não faz parte do escopo desta monografia; a rejeição correta de quadros malformados é, portanto, a barreira de robustez do canal contra ruído e contra uso incorreto da ferramenta.
 
@@ -561,14 +563,14 @@ A autenticação do \textit{host} não faz parte do escopo desta monografia; a r
 A validação é organizada em níveis de teste, escolhidos de acordo com o que cada um comprova isoladamente, conforme a prática da engenharia de \textit{software} descrita na norma ISO/IEC/IEEE 29119 \cite{iso:29119-1}.
 Os \textbf{testes de unidade} isolam um grupo de instruções e comparam a imagem de saídas produzida com a de um oráculo.
 Os \textbf{testes de integração} exercitam o protocolo de comunicação, o carregamento do \textit{bytecode} e a execução conjuntamente, inclusive com entradas malformadas.
-Os \textbf{testes de sistema} fecham a malha de controle com uma planta simulada em tempo real (\textit{Hardware-in-the-Loop}, \textit{HIL}), técnica que permite validar o controlador real sem expor um processo físico a falhas \cite{isermann:1999}; sua aplicação ao bloco PID é apresentada no \ref{ape:pid}.
+Os \textbf{testes de sistema} fecham a malha de controle com uma planta simulada em tempo real (\textit{HIL}), técnica que permite validar o controlador real sem expor um processo físico a falhas \cite{isermann:1999}; sua aplicação ao bloco PID é apresentada no \ref{ape:pid}.
 Os \textbf{testes de desempenho} medem o tempo de varredura e o consumo de memória, atendendo ao objetivo de análise quantitativa da solução.
 
 A infraestrutura de teste é composta por quatro elementos.
 Programas de teste são gerados por uma biblioteca de montagem de \textit{bytecode} em \textit{Python}, com uma função por instrução que codifica a palavra-base e as palavras auxiliares, o que dispensa o cálculo manual dos campos.
 \textit{Scripts} no \textit{host} transferem o \textit{bytecode}, forçam valores de entrada e observam a imagem de saídas por meio dos comandos de depuração do protocolo.
 O resultado esperado (oráculo) provém de tabelas-verdade, de cálculos independentes em \textit{Python} e de um modelo de referência executável, também em \textit{Python}, que reproduz a semântica do conjunto de instruções; diagramas de temporização da própria norma IEC 61131-3 servem de referência para temporizadores, contadores e bordas \cite{iec:2025}.
-Por fim, nos ensaios \textit{HIL} do \ref{ape:pid}, um instrumento de aquisição analógica (\textit{Analog Discovery 3}) mede a saída analógica e fecha a malha; nos ensaios sobre o STM32F767ZI, as entradas e as memórias são forçadas pelos comandos de depuração, e os valores das saídas PWM e analógica são lidos no depurador.
+Por fim, nos ensaios \textit{HIL} do \ref{ape:pid}, um instrumento de aquisição analógica (\textit{Analog Discovery 3}) mede a saída analógica e fecha a malha; nos ensaios sobre o STM32F767ZI, as entradas e as memórias são forçadas pelos comandos de depuração, e os valores das saídas PWM e analógica são lidos no depurador e medidos nos pinos com um osciloscópio digital de bancada.
 A Figura~\ref{fig:fluxo-validacao} resume o fluxo de um caso de teste.
 
 \begin{figurafixa}
@@ -676,7 +678,7 @@ O conjunto completo foi conduzido sobre o STM32F767ZI, e a coluna de situação 
         \hline
         ID & Cobertura & Procedimento & Oráculo & Situação \\
         \hline
-        A1 & Entradas analógicas, saídas PWM e saída analógica & Erro em $N$ pontos da faixa & Multímetro e cálculo da escala & Executado \\
+        A1 & Entradas analógicas, saídas PWM e saída analógica & Erro em seis pontos da faixa & Multímetro, osciloscópio e cálculo da escala & Executado \\
         \hline
         B1 & Bloco \textit{RAMP} & \texttt{EN} desligado; borda de subida com valor inicial; subida e descida com taxas distintas; saída no alvo & Modelo de referência & Executado \\
         \hline
@@ -735,7 +737,7 @@ O modelo não substitui o ensaio no \textit{hardware}: ele próprio foi conferid
 \label{sub:bancada-ensaio}
 
 Os ensaios usaram a placa NUCLEO-F767ZI acoplada à plataforma didática MicroLAB, desenvolvida no IFPB para o ensino de eletrônica digital e sistemas embarcados \cite{ifpb:microlab2026}.
-A MicroLAB (Figura~\ref{fig:microlab}) reúne 16 chaves de entrada, com filtro antirruído e \textit{buffers} de isolamento, 16 LEDs de saída, também com \textit{buffers}, potenciômetros de referência analógica, \textit{displays}, relé, \textit{buzzer}, barramentos de alimentação protegidos contra curto-circuito e uma protoboard, e permite selecionar o nível lógico das saídas entre TTL (5~V) e CMOS (3,3~V) \cite{ifpb:microlab2026}.
+A MicroLAB (Figura~\ref{fig:microlab}) reúne 16 chaves de entrada, com filtro antirruído e \textit{buffers} de isolamento, 16 diodos emissores de luz (\textit{LED}) de saída, também com \textit{buffers}, potenciômetros de referência analógica, \textit{displays}, relé, \textit{buzzer}, barramentos de alimentação protegidos contra curto-circuito e uma protoboard, e permite selecionar o nível lógico das saídas entre lógica transistor-transistor (\textit{TTL}, 5~V) e lógica de semicondutor de óxido metálico complementar (\textit{CMOS}, 3,3~V) \cite{ifpb:microlab2026}.
 Nos ensaios, a plataforma foi configurada para o nível CMOS, compatível com a tensão dos pinos do microcontrolador, e foram usadas cinco chaves (A a E), ligadas às entradas digitais I0 a I4, dez LEDs, ligados às saídas Q0 a Q9, um LED de sinalização de erro da máquina virtual e um potenciômetro de referência, ligado à entrada analógica AI2.
 
 \begin{figurafixa}
@@ -763,7 +765,7 @@ O computador é ligado à NUCLEO pelo cabo USB do ST-LINK, que provê a gravaç�
 
 As entradas digitais usam o resistor de \textit{pull-down} interno do microcontrolador e são acionadas em nível alto.
 Das três entradas analógicas implementadas, apenas AI2 foi ligada, e a tensão aplicada foi conferida com multímetro.
-Os sinais das saídas PWM e da saída analógica não foram medidos eletricamente: seus valores foram lidos na lista de monitoração da ferramenta de depuração.
+Os sinais das saídas PWM e da saída analógica foram medidos com osciloscópio digital de bancada e lidos na lista de monitoração do depurador.
 A Figura~\ref{fig:montagem} mostra a bancada montada, a Figura~\ref{fig:bancada} apresenta o arranjo em blocos e o Quadro~\ref{qua:pinagem} a alocação dos pinos.
 
 \begin{figurafixa}
@@ -782,7 +784,7 @@ A Figura~\ref{fig:montagem} mostra a bancada montada, a Figura~\ref{fig:bancada}
         \node[bloco, fill=corCom, minimum width=3.2cm] (ai) at (-5.8,-1.2) {Potenciômetro\\(AI2, PC0)};
         \node[bloco, fill=corMem, minimum width=3.2cm] (led) at (5.8,1.5) {10 LEDs de saída\\(Q0 a Q9)};
         \node[bloco, fill=corErr, minimum width=3.2cm] (err) at (5.8,0.1) {LED de erro\\da VM (PB8)};
-        \node[bloco, fill=corMem, minimum width=3.2cm] (pwm) at (5.8,-1.4) {PWM e saída\\analógica (depurador)};
+        \node[bloco, fill=corMem, minimum width=3.2cm] (pwm) at (5.8,-1.4) {PWM e saída\\analógica (osciloscópio)};
         \node[bloco, fill=white, minimum width=3.4cm] (pc) at (0,-3.4) {Computador:\\ferramenta de \textit{host}};
         \draw[seta] (ch.east) -- ++(0.5,0) |- ([yshift=6mm]mcu.west);
         \draw[seta] (ai.east) -- ++(0.5,0) |- ([yshift=-6mm]mcu.west);
@@ -810,9 +812,9 @@ A Figura~\ref{fig:montagem} mostra a bancada montada, a Figura~\ref{fig:bancada}
         \hline
         Entrada analógica AI2 & PC0 (ADC3, canal 10) & Única ligada; AI1 (PA3) e AI3 (PC3) disponíveis \\
         \hline
-        Saídas PWM & PB10 e PB11 (TIM2) & Lidas no depurador \\
+        Saídas PWM & PB10 e PB11 (TIM2) & Osciloscópio \\
         \hline
-        Saída analógica & PA5 (DAC1, canal 2) & 0 a 3,3 V; lida no depurador \\
+        Saída analógica & PA5 (DAC1, canal 2) & 0 a 3,3 V; osciloscópio \\
         \hline
         Sinalização de erro da VM & PB8 (espelhada no LED LD3 da placa) & Ativa em nível alto; pisca quando a máquina virtual entra em estado de erro \\
         \hline
@@ -890,7 +892,7 @@ No caso L2, \texttt{SET} e \texttt{RESET} retiveram o estado entre varreduras; o
 No caso L3, cada instrução de borda gerou um evento de duração de uma varredura, contado uma única vez, e o nível constante, mantido por um segundo, não gerou evento.
 O caso L5 combinou selo, intertravamento entre dois motores e \texttt{SET}/\texttt{RESET} sem divergência.
 No limite da pilha lógica, com 16 níveis a varredura se completou; com 17 níveis, ela foi interrompida no ponto do excesso: a \textit{rung} anterior continuou a ser atualizada, a posterior nunca foi executada e o sinalizador de erro não foi acionado.
-Esse comportamento, definido pelo \textit{firmware}, foi incorporado ao \ref{ape:isa}.
+Esse comportamento, definido pelo \textit{firmware}, foi incorporado ao \ref{ape:isa} e é discutido como limitação na Subseção~\ref{sub:discussao-resultados}.
 
 Os temporizadores \textit{TON}, \textit{TOF} e \textit{TP} foram ensaiados nas quatro bases de tempo (10 ms, 100 ms, 1 s e 1 min), com tempo programado constante e fornecido por registrador.
 Em cada passo, o tempo decorrido (\texttt{ET}) lido na lista de monitoração foi conferido nos instantes previstos no roteiro --- por exemplo, \texttt{ET} igual a 2, 25 e 250 unidades nas bases de 1 s, 100 ms e 10 ms, 2,5 s após o acionamento --- e as transições de \texttt{Q} ocorreram entre a conferência anterior e a posterior ao tempo programado.
@@ -904,11 +906,11 @@ O caso N4 verificou as seis comparações em \textit{S32} e \textit{F32} nas fro
 
 A entrada analógica AI2 foi ensaiada em seis tensões entre 0 e 3,3 V (0; 0,33; 0,825; 1,65; 2,475 e 3,3 V), conferidas com multímetro.
 O valor bruto lido ficou dentro da tolerância de 20 contagens (0,5\% da escala de 4095) em todos os pontos, e os valores derivados --- percentual, tensão, \textit{duty} do PWM1 (limitado a 0,2\% e 99,9\%) e tensão da saída analógica --- foram os esperados da escala programada; o PWM2 permaneceu nos valores fixos programados (50\% e 100 Hz).
-Como os sinais elétricos de PWM e da saída analógica não foram medidos, esses resultados atestam o valor calculado pela máquina virtual e entregue à camada de abstração, e não a forma de onda no pino.
+Como os sinais elétricos de PWM e da saída analógica foram conferidos nos pinos com um osciloscópio digital de bancada, esses resultados atestam não só o valor calculado pela máquina virtual e entregue à camada de abstração, mas também o sinal produzido no pino.
 No bloco \textit{RAMP}, a saída assumiu o valor inicial na habilitação, subiu até o alvo à taxa programada de subida, desceu à taxa de descida e foi a zero com o bloco desabilitado, a menos de uma unidade das trajetórias esperadas.
 No bloco PID, os onze passos do caso B2 cobriram os modos (desabilitado, automático, manual e \textit{reset}), a saturação nos dois limites com os sinalizadores correspondentes, a banda morta, a ação integral e a transferência entre manual e automático sem salto.
 O caso B3, com a variável de processo lida da entrada analógica real, conferiu os seis passos: saída de controle no limite inferior com o bloco desabilitado, saída de controle coerente com a soma da parcela proporcional e da integral, saturação em zero e \textit{reset}.
-A malha fechada com planta simulada (\textit{HIL}) foi executada na plataforma de desenvolvimento do firmware e consta do \ref{ape:pid}; sua repetição no STM32F767ZI não foi realizada.
+A malha fechada com planta simulada (\textit{HIL}) foi executada na plataforma de desenvolvimento do \textit{firmware} e consta do \ref{ape:pid}; sua repetição no STM32F767ZI não foi realizada.
 
 %% ------------------------------------------------------------------------- %%
 \subsection{Robustez do protocolo e da máquina virtual}
@@ -999,6 +1001,7 @@ O custo líquido por instrução divide o líquido do bloco pelo número $k$ de 
     \captionof{table}{Custo por grupo de instruções}
     \label{tab:resultados-p3}
     \small
+    \setlength{\tabcolsep}{3pt}
     \begin{tabular}{p{3.0cm}cccccc}
         \hline
         Grupo & $N$ & $T$ ($\mu$s) & Bruto ($\mu$s/bloco) & Líquido ($\mu$s/bloco) & $k$ & Líquido ($\mu$s/instr.) \\
@@ -1056,9 +1059,12 @@ Ainda assim, o maior programa suportado leva menos de 10 ms por varredura, compa
 
 Os resultados têm limitações que delimitam o que se pode afirmar.
 Primeiro, o resultado esperado vem de tabelas-verdade, de cálculo independente e de um modelo de referência executável em \textit{Python} que reproduz a semântica do conjunto de instruções, e não da execução dos modelos \textit{Simulink}/\textit{Stateflow} da Seção~\ref{sec:stateflow-mbd}, que cobrem um subconjunto do repertório, com codificação própria de 8 \textit{bits}; a validação cruzada contra esses modelos não foi realizada.
-Segundo, a bancada implementa cinco entradas e dez saídas digitais e uma única entrada analógica ligada, e os sinais elétricos de PWM e da saída analógica não foram medidos, apenas lidos no depurador; a saída analógica opera de 0 a 3,3 V, sem o estágio de condicionamento para 0 a 10 V.
+Segundo, a bancada implementa cinco entradas e dez saídas digitais e uma única entrada analógica ligada, e a saída analógica opera de 0 a 3,3 V, sem o estágio de condicionamento para 0 a 10 V.
 Terceiro, a malha fechada com planta simulada não foi repetida no STM32F767ZI.
 Quarto, as medições de desempenho cobrem uma única configuração de compilação, e o caso de 10 \textit{rungs} não segue o comportamento linear dos demais.
+Quinto, a portagem ao RX231 não foi acompanhada dos ensaios do catálogo, de modo que a portabilidade prática da máquina virtual não foi validada.
+Sexto, a máquina virtual não verifica, na carga, a profundidade que o programa exige das pilhas lógica e de blocos, nem sinaliza o excesso: com a pilha lógica cheia, \texttt{MPS} encerra a varredura sem acionar o estado de erro (caso L4, 17 níveis) e, pela análise do código do \textit{firmware}, com a pilha de blocos cheia \texttt{LD} e \texttt{LDN} deixam de empilhar, o que pode alterar a lógica (comportamento não ensaiado).
+Reconhece-se a lacuna como limitação desta versão; a mitigação proposta --- rejeitar o \textit{bytecode} na carga, sinalizar a execução interrompida e definir o estado das saídas --- consta do Capítulo~\ref{cap:finais}.
 Essas limitações orientam as sugestões do Capítulo~\ref{cap:finais}.
 
 %% ------------------------------------------------------------------------- %%
@@ -1071,6 +1077,7 @@ As escolhas de projeto e suas justificativas estão reunidas no Quadro~\ref{qua:
 
 \begin{quadrofixo}
     \centering
+    \small
     \begin{tabular}{|p{4.7cm}|p{9.7cm}|}
         \hline
         Escolha & Justificativa \\

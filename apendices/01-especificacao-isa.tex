@@ -4,7 +4,7 @@
 \label{ape:isa}
 \addtocontents{toc}{\protect\let\protect\numberline\protect\numberlineorig}
 
-Este apêndice detalha o conjunto de instruções da máquina virtual apresentado na Seção~\ref{sec:vm-isa}: convenções de codificação, tipos de operando, sub-tipos dos blocos funcionais e a descrição de cada um dos 76 opcodes.
+Este apêndice detalha o conjunto de instruções da máquina virtual apresentado na Seção~\ref{sec:vm-isa}: convenções de codificação, campos da palavra-base, tipos de operando, sub-tipos dos blocos funcionais, a descrição de cada um dos 76 opcodes, as fontes numéricas aceitas, o armazenamento do programa na memória não volátil e as tabelas do mapa de memória.
 
 % ---------------------------------------------------------------------------- %
 \section{Convenções de codificação}
@@ -12,7 +12,7 @@ Este apêndice detalha o conjunto de instruções da máquina virtual apresentad
 
 Toda instrução começa por uma palavra-base de 4 \textit{bytes}, alinhada em palavra, que pode ser seguida de palavras adicionais com constantes imediatas de 32 \textit{bits} em ordem \textit{big-endian}; o número de palavras adicionais depende do opcode e do tipo do operando, como resume o Quadro~\ref{qua:ape-tamanhos}.
 Instruções de bloco funcional dependem ainda de estado preparado por outras instruções (\texttt{ST} e \texttt{STW}), e não de palavras adicionais.
-O \textit{byte} 0 contém o opcode nos 7 \textit{bits} menos significativos; o \textit{bit} 7 é reservado à depuração e mascarado antes do despacho.
+O \textit{byte} 0 contém o opcode nos 7 \textit{bits} menos significativos; o \textit{bit} 7 é reservado, deve ser gravado em 0 e é mascarado antes do despacho, o que permite, em uma versão futura, ampliar o repertório de 128 para 256 instruções sem alterar o tamanho da palavra-base.
 No formato genérico de operando (Figura~\ref{fig:formato-instrucao}), o \textit{byte} 1 contém o tipo do operando (4 \textit{bits}) e a parte alta do índice (4 \textit{bits}), e o \textit{byte} 2 contém a parte baixa do índice (4 \textit{bits}) e o sub-tipo (4 \textit{bits}), o que permite endereçar até 256 elementos por tipo; o \textit{byte} 3 é reservado, exceto nas instruções aritméticas, de conversão e de escalonamento, nas quais contém o índice do registrador de destino, e em \texttt{STW}, na qual contém o índice do bloco de destino.
 As instruções \texttt{PID}, \texttt{RAMP} e \texttt{PWM\_OUT} utilizam apenas o \textit{byte} 1 (índice da instância e base de tempo).
 Um opcode superior a \texttt{0x4B}, exceto \texttt{0x7F}, é inválido e provoca o estado de erro (\textit{trap}).
@@ -41,6 +41,49 @@ Um opcode superior a \texttt{0x4B}, exceto \texttt{0x7F}, é inválido e provoca
     \fonte{Elaborado pelo autor (2026).}
 \end{quadrofixo}
 
+O Quadro~\ref{qua:ape-campos} detalha a posição dos campos na palavra-base de cada família de instruções.
+Os campos reservados devem ser gravados em 0 pelo gerador de \textit{bytecode} e são ignorados pela máquina virtual, e os valores de campo que não constam dos quadros deste apêndice não devem ser gerados, pois seu comportamento não é definido.
+O campo \texttt{TYPE} de \texttt{ANALOG\_OUT} e de \texttt{STW} e o campo \texttt{PV\_TYPE} de \texttt{TIM} e de \texttt{COUNT}, ambos de 2 \textit{bits}, escolhem a origem do valor: constante imediata (0) ou registrador de dados (1).
+Em \texttt{TIM} e \texttt{COUNT}, \texttt{TYPE} designa o tipo do bloco (\textit{TON}/\textit{CTU} = 0, \textit{TOF}/\textit{CTD} = 1 e \textit{TP}/\textit{CTUD} = 2), e o campo \texttt{TB}, presente também em \texttt{PID} e \texttt{RAMP}, seleciona a base de tempo: 10~ms (0), 100~ms (1), 1~s (2) ou 1~min (3).
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|p{4.4cm}|p{9.8cm}|}
+        \hline
+        Instruções & Campos da palavra-base (\textit{bits} 31 a 0) \\
+        \hline
+        \texttt{NOP}, \texttt{EOS}, \texttt{NOT}, \texttt{MPS}, \texttt{MRD}, \texttt{MPP}, \texttt{ANB}, \texttt{ORB} & \texttt{OPCODE} [31:24]; reservado [23:0] \\
+        \hline
+        \texttt{SOR} & \texttt{OPCODE} [31:24]; \texttt{INDEX}, número da \textit{rung} [23:16]; reservado [15:0] \\
+        \hline
+        \texttt{ST}, \texttt{LD}*, \texttt{AND}*, \texttt{OR}*, \texttt{XOR}* & \texttt{OPCODE}; \texttt{DATA\_TYPE} [23:20]; \texttt{OP\_INDEX} [19:12]; \texttt{TYPE\_AUX} [11:8]; reservado [7:0] \\
+        \hline
+        \texttt{OUT}, \texttt{SET}, \texttt{RESET}, \texttt{TOGGLE} & \texttt{OPCODE}; \texttt{DATA\_TYPE} [23:20], somente \texttt{\%Q} ou \texttt{\%M}; \texttt{OP\_INDEX} [19:12]; reservado [11:0] \\
+        \hline
+        \texttt{TIM} & \texttt{OPCODE}; \texttt{TYPE} [23:22]; \texttt{ADDR}, instância [21:16]; \texttt{PV\_TYPE} [15:14]; \texttt{PV\_ADDR}, registrador [13:6]; \texttt{TB} [5:4]; reservado [3:0]; constante com o tempo programado, se \texttt{PV\_TYPE} = 0 \\
+        \hline
+        \texttt{COUNT} & \texttt{OPCODE}; \texttt{TYPE} [23:22]; \texttt{ADDR} [21:16]; \texttt{PV\_TYPE} [15:14]; \texttt{PV\_ADDR} [13:6]; reservado [5:0]; constante com o valor programado, se \texttt{PV\_TYPE} = 0 \\
+        \hline
+        \texttt{LDW}, \texttt{EQU} a \texttt{LEQ} & \texttt{OPCODE}; \texttt{DATA\_TYPE} [23:20]; \texttt{OP\_INDEX} [19:12]; \texttt{TYPE\_AUX} [11:8]; reservado [7:0]; constante, se \texttt{DATA\_TYPE} = \texttt{0x07} \\
+        \hline
+        \texttt{MOV}, \texttt{INC}, \texttt{DEC}, \texttt{NEG}, \texttt{ABS}, \texttt{ADD} a \texttt{MAX}, \texttt{ITOF}, \texttt{FTOI}, \texttt{SCALE} & \texttt{OPCODE}; \texttt{DATA\_TYPE}; \texttt{OP\_INDEX}; \texttt{TYPE\_AUX}; \texttt{OUT\_INDEX}, registrador de destino [7:0]; constante, se \texttt{DATA\_TYPE} = \texttt{0x07}; em \texttt{SCALE}, mais quatro palavras com os limites \\
+        \hline
+        \texttt{ANALOG\_OUT} & \texttt{OPCODE}; \texttt{TYPE} [23:22]; \texttt{OP\_INDEX}, registrador [21:14]; \texttt{CHANNEL} [13:10]; reservado [9:0]; constante, se \texttt{TYPE} = 0 \\
+        \hline
+        \texttt{STW} & \texttt{OPCODE}; \texttt{TYPE} [23:22]; \texttt{OP\_INDEX}, registrador [21:14]; \texttt{OUT\_DEST}, membro de destino [13:8]; \texttt{OUT\_INDEX}, instância do bloco [7:4]; reservado [3:0]; constante, se \texttt{TYPE} = 0 \\
+        \hline
+        \texttt{PWM\_OUT} & \texttt{OPCODE}; \texttt{CHANNEL} [23:20]; reservado [19:0] \\
+        \hline
+        \texttt{PID}, \texttt{RAMP} & \texttt{OPCODE}; \texttt{INDEX}, instância [23:20]; \texttt{TB} [19:18]; reservado [17:0] \\
+        \hline
+    \end{tabular}
+
+    \captionof{quadro}{Campos da palavra-base por família de instruções}
+    \label{qua:ape-campos}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
 O Quadro~\ref{qua:ape-tipos} lista os tipos de operando, e o Quadro~\ref{qua:ape-subtipos} os sub-tipos que selecionam o membro de um bloco funcional.
 
 \begin{quadrofixo}
@@ -63,15 +106,17 @@ O Quadro~\ref{qua:ape-tipos} lista os tipos de operando, e o Quadro~\ref{qua:ape
         \hline
         \texttt{0x07} & \texttt{CONST} & Constante imediata (próxima palavra) \\
         \hline
-        \texttt{0x08} & \texttt{\%AN} & Entrada analógica (somente \texttt{MOV} e \texttt{SCALE}) \\
+        \texttt{0x08} & \texttt{\%AI} & Entrada analógica (aceita por \texttt{MOV} \textit{S32}, \texttt{ITOF} e \texttt{SCALE}) \\
         \hline
-        \texttt{0x09} & \texttt{\%P} & Saída PWM (canais 1 a 3) \\
+        \texttt{0x09} & \texttt{\%P} & Saída PWM (canais 1 e 2) \\
         \hline
-        \texttt{0x0A} & \texttt{\%AO} & Saída analógica pura \\
+        \texttt{0x0A} & \texttt{\%AO} & Saída analógica (canal 3) \\
         \hline
         \texttt{0x0B} & \texttt{\%PID} & Instância do bloco PID \\
         \hline
         \texttt{0x0C} & \texttt{\%RAMP} & Instância do bloco RAMP \\
+        \hline
+        \texttt{0x00}, \texttt{0x0D} a \texttt{0x0F} & --- & Reservados \\
         \hline
     \end{tabular}
 
@@ -100,7 +145,7 @@ O Quadro~\ref{qua:ape-tipos} lista os tipos de operando, e o Quadro~\ref{qua:ape
         \hline
         & Palavra F32 & \texttt{OUT}=0, \texttt{TARGET}=1, \texttt{INIT}=2, \texttt{ASCEND}=3, \texttt{DESCEND}=4 \\
         \hline
-        PWM / saída analógica & Palavra & \texttt{DUTY} (0 a 10000, resolução de 0,01\%) e \texttt{FREQ} (10 a 1000 Hz) \\
+        PWM / saída analógica & Palavra \textit{F32} & \texttt{DUTY} (percentual; na saída analógica, a tensão escrita) e \texttt{FREQ} (10 a 1000 Hz) \\
         \hline
     \end{tabular}
 
@@ -117,7 +162,7 @@ Os parâmetros de entrada de \texttt{PWM}, \texttt{PID} e \texttt{RAMP} são esc
         \hline
         Código & Destino & Código & Destino \\
         \hline
-        \texttt{0x00} & PWM: \textit{duty} (0 a 10000) & \texttt{0x09} & PID: limite máximo de saída \\
+        \texttt{0x00} & PWM: \textit{duty} (percentual) & \texttt{0x09} & PID: limite máximo de saída \\
         \hline
         \texttt{0x01} & PWM: frequência (10 a 1000 Hz) & \texttt{0x0A} & PID: valor manual de \texttt{CV} \\
         \hline
@@ -147,9 +192,12 @@ Os parâmetros de entrada de \texttt{PWM}, \texttt{PID} e \texttt{RAMP} são esc
 \label{sec:ape-isa-fluxo}
 
 A máquina mantém um acumulador booleano e uma pilha lógica de 16 posições, para ramificações, e uma pilha de blocos de 16 posições, para a associação de trechos de \textit{rung}.
+Nenhuma das duas profundidades é verificada na carga do programa, e o excesso não aciona o estado de erro (Subseção~\ref{sub:discussao-resultados}).
+O Quadro~\ref{qua:ape-fluxo} lista as instruções desse grupo.
 
 \begin{quadrofixo}
     \centering
+    \small
     \begin{tabular}{|l|c|p{9.4cm}|}
         \hline
         Mnemônico & Opcode & Operação \\
@@ -182,9 +230,11 @@ A máquina mantém um acumulador booleano e uma pilha lógica de 16 posições, 
 
 As instruções de \textit{bit} aceitam como operando os tipos \texttt{\%I}, \texttt{\%Q}, \texttt{\%M}, e os membros booleanos de temporizadores, contadores, blocos PID e RAMP.
 As instruções sensíveis a borda comparam o valor atual do operando com o da varredura anterior, mantido em um mapa de últimos valores.
+O Quadro~\ref{qua:ape-bit} reúne as instruções.
 
 \begin{quadrofixo}
     \centering
+    \small
     \begin{tabular}{|l|c|p{9.4cm}|}
         \hline
         Mnemônico & Opcode & Operação \\
@@ -238,6 +288,8 @@ As instruções sensíveis a borda comparam o valor atual do operando com o da v
 % ---------------------------------------------------------------------------- %
 \section{Temporizadores e contadores}
 \label{sec:ape-isa-tc}
+
+O Quadro~\ref{qua:ape-tc} descreve as duas instruções que executam temporizadores e contadores.
 
 \begin{quadrofixo}
     \centering
@@ -337,6 +389,8 @@ As instruções de comparação avaliam o acumulador de palavra contra um operan
 \section{Saídas analógicas, escrita em bloco e blocos de controle}
 \label{sec:ape-isa-blocos}
 
+O Quadro~\ref{qua:ape-blocos} apresenta as instruções de saída analógica, de escrita em bloco e dos blocos de controle.
+
 \begin{quadrofixo}
     \centering
     \begin{tabular}{|l|c|p{9.4cm}|}
@@ -347,14 +401,204 @@ As instruções de comparação avaliam o acumulador de palavra contra um operan
         \hline
         \texttt{STW} & \texttt{0x48} & Grava o valor de uma fonte (registrador ou constante) em um membro de bloco funcional (Quadro~\ref{qua:ape-stw}). Executa a cada varredura, independentemente do acumulador. \\
         \hline
-        \texttt{PWM\_OUT} & \texttt{0x49} & Aplica ao canal PWM indicado o \textit{duty} (0 a 100\%, limitado) e a frequência previamente gravados por \texttt{STW}. Executa apenas com o acumulador verdadeiro. \\
+        \texttt{PWM\_OUT} & \texttt{0x49} & Aplica ao canal PWM indicado o \textit{duty} (percentual, limitado entre 0,2 e 99,9\%) e a frequência previamente gravados por \texttt{STW}. Executa apenas com o acumulador verdadeiro. \\
         \hline
-        \texttt{PID} & \texttt{0x4A} & Executa uma instância do controlador PID posicional (16 instâncias). O período de amostragem é fixo, dado pelo produto do parâmetro de amostragem pela base de tempo da instrução, e o bloco recalcula apenas quando esse período decorre (Seção~\ref{sub:blocos-funcionais}); prioridade de modos \texttt{EN} $>$ \texttt{RESET} $>$ \texttt{MANUAL} $>$ automático. \\
+        \texttt{PID} & \texttt{0x4A} & Executa uma instância do controlador PID posicional (16 instâncias). O período de amostragem é fixo, dado pelo produto do parâmetro de amostragem pela base de tempo da instrução, e o bloco recalcula apenas quando esse período decorre (Seção~\ref{sub:blocos-funcionais}); prioridade de modos \texttt{EN} $>$ \texttt{RESET} $>$ \texttt{MANUAL} $>$ automático. Sem período configurado, o bloco recalcula a cada 10~ms; \texttt{AT\_MAX} e \texttt{AT\_MIN} só são limpos quando \texttt{CV} recua 1\% da faixa de saída. \\
         \hline
-        \texttt{RAMP} & \texttt{0x4B} & Executa uma instância do limitador de taxa de variação (16 instâncias): a saída persegue o valor alvo com taxa máxima de subida ou de descida por unidade de base de tempo; com \texttt{EN} desligado a saída é zero e, na borda de subida de \texttt{EN}, assume o valor inicial. \\
+        \texttt{RAMP} & \texttt{0x4B} & Executa uma instância do limitador de taxa de variação (16 instâncias): a saída persegue o valor alvo com taxa máxima de subida ou de descida por unidade de base de tempo; com \texttt{EN} desligado a saída é zero e, na borda de subida de \texttt{EN}, assume o valor inicial; com \texttt{RATE\_TIME} nulo, as taxas valem por uma unidade da base de tempo. \\
         \hline
     \end{tabular}
     \captionof{quadro}{Saídas analógicas, escrita em bloco e blocos de controle}
     \label{qua:ape-blocos}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
+% ---------------------------------------------------------------------------- %
+\section{Fontes numéricas e endereçamento}
+\label{sec:ape-isa-fontes}
+
+As instruções de palavra aceitam conjuntos diferentes de recursos como fonte, resumidos no Quadro~\ref{qua:ape-fontes}.
+O sufixo da instrução (\textit{S32} ou \textit{F32}) define como os 32 \textit{bits} da fonte são interpretados, e não há conversão automática, mesmo que o registrador tenha sido gravado com o outro tipo; a conversão é feita por \texttt{ITOF} e \texttt{FTOI}.
+As exceções são \texttt{STW} e \texttt{ANALOG\_OUT}, que trabalham sempre em \textit{F32}: um registrador gravado como \textit{S32} é convertido, e a constante imediata é sempre interpretada como \textit{IEEE-754}.
+Já \texttt{TIM} e \texttt{COUNT} usam os 32 \textit{bits} do registrador sem conversão, de modo que o valor programado deve estar gravado como \textit{S32}.
+A leitura de uma entrada analógica é convertida para o tipo da instrução, e os temporizadores e contadores não são aceitos nas variantes \textit{F32}.
+Com o acumulador booleano em falso, as instruções \texttt{LDW}, \texttt{MOV}, as operações numéricas, as conversões e o escalonamento consomem seus operandos sem carregar nem gravar valor; \texttt{STW} é a exceção, pois executa a cada varredura.
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|p{5.2cm}|c|c|c|c|c|c|c|c|c|}
+        \hline
+        Instruções & DR & CONST & \texttt{\%T} & \texttt{\%C} & \texttt{\%AI} & \texttt{\%P} & \texttt{\%AO} & \texttt{\%PID} & \texttt{\%RAMP} \\
+        \hline
+        Variantes \textit{S32} de \texttt{LDW}, \texttt{INC} a \texttt{ABS}, \texttt{ADD} a \texttt{MAX} e \texttt{EQU} a \texttt{LEQ} & x & x & x & x & --- & --- & --- & --- & --- \\
+        \hline
+        \texttt{MOV} \textit{S32}, \texttt{ITOF}, \texttt{SCALE} \textit{S32} & x & x & x & x & x & --- & --- & --- & --- \\
+        \hline
+        Variantes \textit{F32} de \texttt{LDW}, \texttt{MOV}, \texttt{INC} a \texttt{ABS}, \texttt{ADD} a \texttt{MAX} e \texttt{EQU} a \texttt{LEQ} & x & x & --- & --- & --- & x & x & x & x \\
+        \hline
+        \texttt{FTOI} & x & x & --- & --- & --- & --- & --- & x & x \\
+        \hline
+        \texttt{SCALE} \textit{F32} & x & x & --- & --- & x & --- & --- & x & x \\
+        \hline
+    \end{tabular}
+
+    \captionof{quadro}{Fontes numéricas aceitas pelas instruções de palavra}
+    \label{qua:ape-fontes}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
+Quando a fonte é um bloco funcional, o sub-tipo escolhe o membro lido: \texttt{ET} ou \texttt{PT} no temporizador; \texttt{CV} ou \texttt{PV} no contador; \texttt{CV}, \texttt{ERROR} ou \texttt{INTEGRAL} no PID; \texttt{OUT}, \texttt{TARGET}, \texttt{INIT}, \texttt{ASCEND} ou \texttt{DESCEND} na rampa; e \texttt{DUTY} ou \texttt{FREQ} na saída PWM (Quadro~\ref{qua:ape-subtipos}).
+Nos registradores, nas constantes e nas entradas analógicas o sub-tipo não se aplica.
+
+O número de instâncias de cada recurso é limitado, em primeiro lugar, pela largura dos campos de endereçamento da palavra-base, que vale para qualquer plataforma, e, em segundo, pela capacidade que o \textit{firmware} aloca (Quadro~\ref{qua:ape-instancias}).
+Ao carregar um programa, a máquina virtual valida apenas os opcodes e pré-processa os blocos temporizadores, contadores, PID e rampa; os índices dos operandos são verificados a cada acesso, e um índice fora da capacidade devolve valor nulo na leitura e não tem efeito na escrita, sem provocar o estado de erro.
+Por isso, a ferramenta que gera o \textit{bytecode} deve rejeitar índices e recursos fora da capacidade da plataforma, mesmo quando respeitam o limite do campo.
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|l|c|c|c|c|}
+        \hline
+        Recurso & Notação & Campo & Limite da \textit{ISA} & Capacidade na plataforma-alvo \\
+        \hline
+        Entrada digital & \texttt{\%I} & 8 \textit{bits} & 256 & 5 \\
+        \hline
+        Saída digital & \texttt{\%Q} & 8 \textit{bits} & 256 & 10 \\
+        \hline
+        Memória auxiliar & \texttt{\%M} & 8 \textit{bits} & 256 & 256 \\
+        \hline
+        Temporizador & \texttt{\%T} & 6 \textit{bits} & 64 & 32 \\
+        \hline
+        Contador & \texttt{\%C} & 6 \textit{bits} & 64 & 32 \\
+        \hline
+        Registrador de dados & DR & 8 \textit{bits} & 256 & 256 \\
+        \hline
+        Entrada analógica & \texttt{\%AI} & 8 \textit{bits} & 256 & 3 \\
+        \hline
+        Saída PWM & \texttt{\%P} & 4 \textit{bits} & 16 & 2 \\
+        \hline
+        Saída analógica & \texttt{\%AO} & 4 \textit{bits} & 16 & 1 \\
+        \hline
+        Controlador PID & \texttt{\%PID} & 4 \textit{bits} & 16 & 16 \\
+        \hline
+        Gerador de rampa & \texttt{\%RAMP} & 4 \textit{bits} & 16 & 16 \\
+        \hline
+    \end{tabular}
+
+    \captionof{quadro}{Limites de endereçamento da \textit{ISA} e capacidade da plataforma-alvo}
+    \label{qua:ape-instancias}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
+% ---------------------------------------------------------------------------- %
+\section{Armazenamento do programa}
+\label{sec:ape-isa-armazenamento}
+
+O programa compilado é guardado como uma sequência de palavras de 32 \textit{bits}: cada instrução e cada constante imediata ocupam um múltiplo de 4 \textit{bytes} e começam em fronteira de palavra, de modo que o avanço do ponteiro de instrução depende apenas do opcode e dos campos da instrução.
+O preenchimento dos \textit{bytes} reservados consome mais memória do que um fluxo compactado, e essa troca é deliberada: simplifica o gerador de \textit{bytecode} e o motor de execução, torna previsível o endereço de cada instrução e facilita a depuração, pois a memória bruta exibe opcodes e operandos alinhados.
+As instruções usam ordem \textit{big-endian}, com o \textit{byte} do opcode no menor endereço, e a mesma ordem vale para as constantes que as seguem; já os campos do cabeçalho do \textit{slot} usam ordem \textit{little-endian}.
+
+A área de programa da memória \textit{Flash} é dividida em três \textit{slots}, cada um com um programa completo e um cabeçalho de 8 \textit{bytes} (Quadro~\ref{qua:ape-slot}).
+As gravações são feitas em rodízio, de modo que cada programa novo ocupa o \textit{slot} seguinte ao da última gravação e um programa anterior permanece disponível se a gravação falhar.
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|c|c|p{8.4cm}|}
+        \hline
+        \textit{Bytes} & Campo & Conteúdo \\
+        \hline
+        0 e 1 & \texttt{MAGIC} & Valor fixo (\texttt{0xA5A5}) que identifica um \textit{slot} gravado \\
+        \hline
+        2 e 3 & \texttt{SEQ} & Número de sequência: o maior valor indica o programa mais recente \\
+        \hline
+        4 e 5 & \texttt{LEN} & Tamanho do \textit{bytecode}, em \textit{bytes} \\
+        \hline
+        6 e 7 & \texttt{CRC} & CRC-16 do \textit{bytecode}, de polinômio \texttt{0x8005} (forma refletida \texttt{0xA001}) e valor inicial \texttt{0xFFFF} \\
+        \hline
+        8 em diante & \textit{Bytecode} & Sequência de instruções, encerrada por \texttt{EOS} \\
+        \hline
+    \end{tabular}
+
+    \captionof{quadro}{Cabeçalho e conteúdo de um \textit{slot} de programa}
+    \label{qua:ape-slot}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
+A gravação segue cinco passos: o \textit{firmware} confere se o tamanho informado cabe no \textit{slot}; apaga o \textit{slot} seguinte; grava o \textit{bytecode} em pacotes, a partir do \textit{byte} 8; confere se o total recebido é igual ao informado; e, por último, monta e grava o cabeçalho.
+Como o cabeçalho é a última informação gravada, uma interrupção deixa o \textit{slot} sem cabeçalho válido e não afeta os demais.
+A carga ocorre na inicialização e ao fim de cada gravação: o \textit{firmware} procura os \textit{slots} com \texttt{MAGIC} e \texttt{LEN} válidos, ordena-os do maior para o menor \texttt{SEQ}, usa o primeiro cujo CRC confere e copia o \textit{bytecode} para a RAM, de onde a máquina virtual o executa.
+Se nenhum \textit{slot} for válido, a máquina virtual executa um programa de teste interno.
+O Quadro~\ref{qua:ape-perfil} reúne os parâmetros da plataforma-alvo.
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|p{6.4cm}|p{7.8cm}|}
+        \hline
+        Item & Plataforma-alvo \\
+        \hline
+        Memória não volátil de programa & \textit{Flash} interna do STM32F767ZI, um setor de 256~KB por \textit{slot} \\
+        \hline
+        Endereços dos \textit{slots} de programa & \texttt{0x08140000}, \texttt{0x08180000} e \texttt{0x081C0000} \\
+        \hline
+        Tamanho máximo do programa & 4096 \textit{bytes} \\
+        \hline
+        Tamanho do pacote de gravação & Até 256 \textit{bytes} de carga útil \\
+        \hline
+        \textit{Slots} de configuração & Três, em \texttt{0x08080000}, \texttt{0x080C0000} e \texttt{0x08100000}, com \texttt{MAGIC} distinto \\
+        \hline
+        Pilha lógica e pilha de blocos & 16 níveis cada \\
+        \hline
+    \end{tabular}
+
+    \captionof{quadro}{Parâmetros de armazenamento e de execução da plataforma-alvo}
+    \label{qua:ape-perfil}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
+% ---------------------------------------------------------------------------- %
+\section{Tabelas do mapa de memória}
+\label{sec:ape-isa-mapa}
+
+O programa nunca acessa o \textit{hardware} diretamente: todas as instruções operam sobre tabelas de imagem alocadas na RAM, atualizadas em fases rígidas da varredura (Quadro~\ref{qua:ape-mapa}).
+Na fase de entradas, os \textit{drivers} copiam o estado dos periféricos para a imagem de entradas, que fica congelada para a máquina virtual; na fase de execução, o programa percorre as imagens; e, ao fim, o conteúdo da imagem de saídas é transferido aos periféricos.
+As imagens dos blocos funcionais só são atualizadas se o \textit{bytecode} contiver instruções que as usem.
+Antes da primeira varredura de um programa novo, o estado do programa anterior é limpo --- temporizadores, contadores, últimos estados, saídas, memórias auxiliares, saídas analógicas, PWM, PID, rampa e registradores de dados são zerados ---, de modo que nenhum estado residual interfere na nova execução.
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|p{4.4cm}|p{9.8cm}|}
+        \hline
+        Tabela & Conteúdo \\
+        \hline
+        Entradas digitais & Vetor de \textit{bits} atualizado no início da varredura; somente leitura para o programa \\
+        \hline
+        Saídas digitais & Vetor de \textit{bits} lido e escrito pelo programa e transferido aos periféricos ao fim da varredura; acompanha uma imagem de retenção, gravada por \texttt{SET}, \texttt{RESET} e \texttt{TOGGLE} e reaplicada no início de cada varredura \\
+        \hline
+        Memórias auxiliares & Vetor de \textit{bits} sem pino associado, preservado entre varreduras \\
+        \hline
+        Registradores de dados & Palavras de 32 \textit{bits} (\textit{S32} ou \textit{F32}), com o tipo com que foram gravadas \\
+        \hline
+        Temporizadores & Por instância: tipo, \texttt{EN}, \texttt{Q}, valor anterior de \texttt{EN}, tempo programado, tempo decorrido, resolução de contagem e indicação de temporização em andamento \\
+        \hline
+        Contadores & Por instância: tipo, \texttt{EN}, \texttt{CU}, \texttt{CD}, \texttt{RST}, \texttt{LOAD}, valores anteriores de \texttt{EN}, \texttt{CU} e \texttt{CD}, \texttt{QU}, \texttt{QD}, valor programado e valor atual \\
+        \hline
+        Analógica & Valor bruto de cada entrada e, por saída, \textit{duty} normalizado, frequência e tensão escrita por \texttt{ANALOG\_OUT} \\
+        \hline
+        PWM & Por canal: \textit{duty} (\%) e frequência (Hz), em \textit{F32}, gravados por \texttt{STW} e levados à imagem analógica por \texttt{PWM\_OUT} \\
+        \hline
+        PID & Por instância: entradas \textit{F32} (\texttt{SP}, \texttt{PV}, \texttt{KP}, \texttt{KI}, \texttt{KD}, \texttt{DB}, \texttt{OUT\_MIN}, \texttt{OUT\_MAX}, \texttt{MAN\_CV}, \texttt{TS}), saídas \texttt{CV} e \texttt{ERROR}, termo integral e demais estados internos, \textit{bits} de controle e de saída \\
+        \hline
+        Rampa & Por instância: entradas \textit{F32} (\texttt{TARGET}, \texttt{INIT}, \texttt{ASCEND}, \texttt{DESCEND}, \texttt{RATE\_TIME}), saída \texttt{OUT}, estado interno, \texttt{EN} e \texttt{Q} \\
+        \hline
+        Últimos estados & Valores das imagens na varredura anterior (entradas, saídas, memórias, \texttt{Q} dos temporizadores, \texttt{QU} e \texttt{QD} dos contadores, \texttt{Q} do PID e da rampa) e último valor do acumulador por saída e por memória, usado por \texttt{TOGGLE}; sustenta os contatos sensíveis a borda \\
+        \hline
+    \end{tabular}
+
+    \captionof{quadro}{Tabelas do mapa de memória}
+    \label{qua:ape-mapa}
     \fonte{Elaborado pelo autor (2026).}
 \end{quadrofixo}

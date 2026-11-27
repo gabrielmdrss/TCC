@@ -1,0 +1,670 @@
+% !TEX program = pdflatex
+% ---------------------------------------------------------------------------- %
+% Apresentação de defesa do TCC (Beamer, 16:9).
+% Compilar a partir desta pasta: pdflatex apresentacao.tex (duas vezes, para o
+% roteiro e a numeração). As figuras são lidas de ../figuras/.
+% ---------------------------------------------------------------------------- %
+\documentclass[aspectratio=169,11pt,brazilian]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{courier}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\graphicspath{{../figuras/}}
+
+% ---------------------------------------------------------------------------- %
+% Cores: verde IFPB como destaque; paleta clara das figuras da monografia
+\definecolor{ifpbVerde}{RGB}{47,158,65}
+\definecolor{ifpbEscuro}{RGB}{24,92,38}
+\definecolor{ifpbVermelho}{RGB}{205,25,30}
+\definecolor{cinzaTexto}{RGB}{60,60,60}
+\definecolor{corApp}{RGB}{219,232,247}
+\definecolor{corVM}{RGB}{232,222,245}
+\definecolor{corMem}{RGB}{224,241,220}
+\definecolor{corCom}{RGB}{252,232,210}
+\definecolor{corHAL}{RGB}{222,222,222}
+\definecolor{corHW}{RGB}{255,243,196}
+\definecolor{corErr}{RGB}{248,215,212}
+\definecolor{corRos}{RGB}{247,221,235}
+
+% ---------------------------------------------------------------------------- %
+% Tema minimalista (sem pacotes externos)
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=cinzaTexto}
+\setbeamercolor{structure}{fg=ifpbVerde}
+\setbeamercolor{frametitle}{fg=ifpbEscuro}
+\setbeamercolor{alerted text}{fg=ifpbVermelho}
+\setbeamercolor{block title}{bg=ifpbVerde,fg=white}
+\setbeamercolor{block body}{bg=ifpbVerde!8}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{blocks}[rounded]
+
+\setbeamertemplate{frametitle}{%
+    \vspace*{0.35cm}%
+    \hspace*{-0.1cm}\insertframetitle\par
+    \vspace*{-0.15cm}%
+    {\color{ifpbVerde}\rule{\textwidth}{1.2pt}}%
+}
+\setbeamertemplate{footline}{%
+    \leavevmode%
+    \hbox to \paperwidth{%
+        \hfill
+        {\color{ifpbVerde}\scriptsize\bfseries\insertframenumber}\hspace*{0.5cm}}%
+    \vspace*{0.25cm}%
+}
+\setbeamertemplate{section page}{%
+    \centering\vfill
+    {\color{ifpbVerde}\rule{3cm}{2pt}}\par\vspace{0.4cm}
+    {\usebeamerfont{frametitle}\color{ifpbEscuro}\insertsectionhead\par}
+    \vfill
+}
+\AtBeginSection{\begin{frame}[plain,noframenumbering]\sectionpage\end{frame}}
+
+\tikzset{
+    bloco/.style={draw, rounded corners=2pt, align=center, font=\small, fill=gray!10, inner sep=4pt, minimum height=8mm},
+    estado/.style={draw, rounded corners=6pt, align=center, font=\small, fill=gray!10, inner sep=4pt, minimum height=9mm, minimum width=2.2cm},
+    seta/.style={-{Stealth[length=2.4mm]}, thick},
+    rotulo/.style={font=\footnotesize, inner sep=1.5pt, fill=white}
+}
+
+% Legenda de figura: corpo menor que o texto, com o número da figura na monografia
+\newcommand{\legenda}[2]{{\fontsize{7}{8.4}\selectfont\textbf{Figura #1} --- #2\par}}
+
+\newcommand{\destaque}[2]{% número grande + legenda
+    \begin{minipage}[t]{\linewidth}\centering
+        {\color{ifpbVerde}\fontsize{26}{28}\selectfont\bfseries #1}\par\vspace{2pt}
+        {\footnotesize #2}
+    \end{minipage}}
+
+% ---------------------------------------------------------------------------- %
+\title[Máquina virtual independente de hardware para lógica Ladder]{Implementação e validação experimental de uma máquina virtual independente de \textit{hardware} para execução de lógica \textit{Ladder}}
+\author[Gabriel Domingos de Medeiros]{Gabriel Domingos de Medeiros}
+\date{Campina Grande -- PB, 2026}
+
+% ============================================================================ %
+\begin{document}
+
+% ---------------------------------------------------------------------------- %
+% Capa
+\begin{frame}[plain,noframenumbering]
+    \begin{tikzpicture}[remember picture,overlay]
+        \fill[ifpbVerde] (current page.north west) rectangle ([yshift=-0.25cm]current page.north east);
+        \fill[ifpbVerde] (current page.south west) rectangle ([yshift=0.25cm]current page.south east);
+    \end{tikzpicture}
+    \begin{columns}[c]
+        \begin{column}{0.14\textwidth}
+            \centering\includegraphics[width=\linewidth]{ifpb}
+        \end{column}
+        \begin{column}{0.82\textwidth}
+            {\scriptsize INSTITUTO FEDERAL DE EDUCAÇÃO, CIÊNCIA E TECNOLOGIA DA PARAÍBA\\
+            Campus Campina Grande --- Bacharelado em Engenharia de Computação}
+        \end{column}
+    \end{columns}
+    \vspace{0.6cm}
+    {\color{ifpbEscuro}\Large\bfseries\inserttitle\par}
+    \vspace{0.35cm}
+    {\color{ifpbVerde}\rule{4cm}{1.5pt}}\par
+    \vspace{0.4cm}
+    {\large\insertauthor}\par
+    \vspace{0.15cm}
+    {\small Orientador: Prof. Fagner de Araújo Pereira}\par
+    \vspace{0.35cm}
+    {\footnotesize\insertdate}
+\end{frame}
+
+% ---------------------------------------------------------------------------- %
+\begin{frame}{Roteiro}
+    \tableofcontents
+\end{frame}
+
+% ============================================================================ %
+\section{Introdução}
+
+\begin{frame}{Contexto}
+    \begin{columns}[T]
+        \begin{column}{0.58\textwidth}
+            \begin{itemize}\setlength\itemsep{0.6em}
+                \item Mercado global de CLPs: cerca de \textbf{US\$ 13,33 bilhões}, com expansão projetada até 2031
+                \item Forte \textbf{fragmentação tecnológica}: soluções proprietárias e \textit{hardware} específico por fabricante
+                \item Consequência: baixa portabilidade dos algoritmos de controle e \alert{aprisionamento tecnológico}
+                \item \textit{Ladder Diagram}: uma das linguagens da IEC 61131-3, a mais difundida na automação
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.38\textwidth}
+            \begin{block}{Proposta}
+                Uma \textbf{máquina virtual embarcada} que interpreta \textit{bytecode} de lógica \textit{Ladder}, isolada do microcontrolador por uma camada de abstração de \textit{hardware}.
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Problema e lacuna}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Abordagens existentes}
+            \begin{itemize}\setlength\itemsep{0.4em}
+                \item \textbf{OpenPLC}: compila \textit{Ladder} para C; lógica fundida aos \textit{drivers} em um binário monolítico
+                \item \textbf{CODESYS Runtime}: portável, mas comercial e fechado
+                \item \textbf{MicroPython}: interpretador viável, porém com \textit{garbage collection} não determinístico
+                \item \textbf{Sadolewski e Trybus (2022, 2024)}: VM em STM32, foco em \textit{Structured Text} e verificação formal
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.46\textwidth}
+            \textbf{Nenhuma concilia, ao mesmo tempo:}
+            \begin{enumerate}\setlength\itemsep{0.4em}
+                \item execução em microcontroladores de recursos limitados;
+                \item comportamento temporal previsível;
+                \item segregação entre motor de execução e lógica de aplicação;
+                \item avaliação experimental sistemática de correção, robustez e desempenho.
+            \end{enumerate}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Objetivos}
+    \begin{block}{Objetivo geral}
+        Desenvolver e avaliar experimentalmente uma máquina virtual embarcada para lógica \textit{Ladder}, com ISA própria e camada de abstração de \textit{hardware}, investigando \textbf{correção funcional}, \textbf{robustez} e \textbf{desempenho temporal} no STM32F767ZI.
+    \end{block}
+    \vspace{0.2cm}
+    \textbf{Objetivos específicos}
+    \begin{enumerate}\small\setlength\itemsep{0.15em}
+        \item Especificar uma ISA de 32 \textit{bits} compatível com o \textit{Ladder} da IEC 61131-3
+        \item Modelar em \textit{Simulink}/\textit{Stateflow} o ciclo de varredura e um subconjunto das instruções
+        \item Implementar em C o motor de execução (\textit{fetch-decode-execute})
+        \item Desenvolver a HAL para o STM32F7 (\textit{Cortex-M7})
+        \item Validar a VM frente a modelo de referência em \textit{Python}, tabelas-verdade e cálculos independentes
+        \item Medir tempo de varredura e ocupação de RAM e \textit{Flash}
+    \end{enumerate}
+\end{frame}
+
+% ============================================================================ %
+\section{Arquitetura e implementação}
+
+\begin{frame}{Visão geral da arquitetura}
+    \centering
+    \begin{tikzpicture}[x=1cm,y=1cm,scale=0.8,transform shape]
+        \node[bloco, fill=corApp, minimum width=10.4cm] (app) at (0,5.0) {Lógica de aplicação: \textit{bytecode} do usuário (dado somente leitura)};
+        \node[bloco, fill=corVM, minimum width=3.0cm, minimum height=14mm, font=\footnotesize] (vm) at (-3.8,3.0) {Máquina virtual:\\motor de execução\\e instruções};
+        \node[bloco, fill=corMem, minimum width=3.0cm, minimum height=14mm, font=\footnotesize] (map) at (0,3.0) {Mapas de memória:\\imagens de E/S\\e blocos funcionais};
+        \node[bloco, fill=corCom, minimum width=3.0cm, minimum height=14mm, font=\footnotesize] (com) at (3.8,3.0) {Comunicação:\\enquadramento COBS\\e CRC16};
+        \node[bloco, fill=corHAL, minimum width=10.4cm] (hal) at (0,1.1) {Camada de abstração de \textit{hardware} (contrato único com o microcontrolador)};
+        \node[bloco, fill=corHW, minimum width=10.4cm] (mcu) at (0,-0.1) {Microcontrolador STM32F767ZI e periféricos};
+        \node[bloco, fill=white, minimum width=2.4cm, minimum height=14mm] (host) at (8.6,3.0) {Ferramenta\\de \textit{host}};
+        \draw[seta] (vm.north |- app.south) -- (vm.north);
+        \draw[seta, <->] (vm) -- (map);
+        \draw[seta, <-] (com.north |- app.south) -- node[rotulo, right] {carga} (com.north);
+        \draw[seta] (vm.south) -- (vm.south |- hal.north);
+        \draw[seta] (map.south) -- (map.south |- hal.north);
+        \draw[seta] (com.south) -- (com.south |- hal.north);
+        \draw[seta] (hal) -- (mcu);
+        \draw[seta, <->] (com) -- node[rotulo, above] {serial} (host);
+        \draw[dashed, ifpbVermelho, thick] (-5.6,1.95) -- (9.9,1.95) node[pos=1, below left, font=\scriptsize, text=ifpbVermelho] {fronteira de portabilidade};
+    \end{tikzpicture}
+    \par\vspace{0.2cm}
+    {\small Laço principal: leitura das entradas (\textit{debounce}) $\rightarrow$ varredura do \textit{bytecode} $\rightarrow$ escrita das saídas $\rightarrow$ comunicação}
+\end{frame}
+
+\begin{frame}{Modelagem em \textit{Simulink}/\textit{Stateflow}}
+    \begin{columns}[c]
+        \begin{column}{0.6\textwidth}
+            \centering
+            \includegraphics[width=\linewidth]{simulink-modelo-topo}\par
+            \legenda{3.2}{Modelo de nível superior: chaves I0--I7 $\rightarrow$ orquestrador $\rightarrow$ lâmpadas Q0--Q7}
+        \end{column}
+        \begin{column}{0.38\textwidth}
+            \centering
+            \includegraphics[height=4.2cm]{stateflow-varredura}\par
+            \legenda{3.3}{Ciclo de varredura no \textit{chart}}
+        \end{column}
+    \end{columns}
+    \vspace{0.3cm}
+    \begin{itemize}\small
+        \item Especificação executável que \textbf{precede} o \textit{firmware}: ciclo de varredura, lógica, temporização e contagem
+        \item Cobre um \textbf{subconjunto} do repertório, com codificação própria de 8 \textit{bits}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Plataforma-alvo e recursos ao usuário}
+    \begin{columns}[c]
+        \begin{column}{0.42\textwidth}
+            \begin{itemize}\setlength\itemsep{0.5em}
+                \item \textbf{STM32F767ZI} (placa NUCLEO-F767ZI)
+                \item \textit{ARM Cortex-M7} a 216 MHz, com FPU
+                \item 2 MB de \textit{Flash}, 512 KB de RAM
+                \item Capacidades definidas por constantes de compilação
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.56\textwidth}
+            \centering\footnotesize
+            \begin{tabular}{@{}lcl@{}}
+                \toprule
+                Recurso & Qtd. & Observação \\
+                \midrule
+                Entradas digitais & 5 & com \textit{debounce} \\
+                Saídas digitais & 10 & --- \\
+                Entradas analógicas & 3 & ADC 12 \textit{bits} \\
+                PWM + saída analógica & 2 + 1 & DAC 0--3,3 V \\
+                Temporizadores & 32 & TON, TOF, TP \\
+                Contadores & 32 & CTU, CTD, CTUD \\
+                Blocos PID + RAMP & 16 + 16 & independentes \\
+                Pilhas lógica + blocos & 16 + 16 & ramificações \\
+                \bottomrule
+            \end{tabular}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Ciclo de execução da máquina virtual}
+    \centering
+    \begin{tikzpicture}[x=1cm,y=1cm,scale=0.9,transform shape]
+        \node[estado, fill=corHAL, minimum width=2.0cm] (ini) at (-6.6,0) {Início da\\varredura};
+        \node[estado, fill=corApp, minimum width=2.0cm] (fetch) at (-3.3,0) {\textit{Fetch}};
+        \node[estado, fill=corCom, minimum width=2.0cm] (decode) at (0,0) {\textit{Decode}};
+        \node[estado, fill=corMem, minimum width=2.0cm] (exec) at (3.3,0) {\textit{Execute}};
+        \node[estado, fill=corHAL, minimum width=2.0cm] (fim) at (6.6,0) {Fim da\\varredura};
+        \node[estado, fill=corErr, minimum width=2.0cm] (trap) at (0,-2.4) {Erro (\textit{trap})};
+        \draw[seta] (ini) -- (fetch);
+        \draw[seta] (fetch) -- (decode);
+        \draw[seta] (decode) -- node[rotulo, above=1pt, fill=none] {válido} (exec);
+        \draw[seta] (exec) -- node[rotulo, above=1pt, fill=none] {\textit{EOS}} (fim);
+        \draw[seta] (exec.north) -- ++(0,0.9) -| node[rotulo, pos=0.25, above] {demais instruções} (fetch.north);
+        \draw[seta] (decode.south) -- node[rotulo, right] {inválido} (trap.north);
+    \end{tikzpicture}
+    \vspace{0.3cm}
+    \begin{itemize}\small\setlength\itemsep{0.3em}
+        \item Despacho por \textbf{tabela de 128 posições} (opcode de 7 \textit{bits}): tempo de despacho constante
+        \item Antes da 1ª varredura: validação dos opcodes e pré-processamento das bases de tempo
+        \item Opcode inválido $\rightarrow$ execução bloqueada, pino de sinalização ativo, até nova carga
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Formato e repertório de instruções}
+    \centering
+    \begin{tikzpicture}[x=1cm,y=1cm, font=\footnotesize, scale=0.78, transform shape]
+        \foreach \b/\x in {0/0, 1/3.52, 2/7.04, 3/10.56} {
+            \node[font=\footnotesize] at ({\x+1.76},1.75) {byte \b};
+        }
+        \node[anchor=east] at (-0.2,1.0) {Genérico};
+        \tikzset{campo/.style={draw, minimum height=8mm, font=\scriptsize, inner sep=0pt, align=center, anchor=south west}}
+        \node[campo, fill=corErr, minimum width=0.44cm] at (0,0.6) {D};
+        \node[campo, fill=corVM, minimum width=3.08cm] at (0.44,0.6) {opcode};
+        \node[campo, fill=corApp, minimum width=1.76cm] at (3.52,0.6) {tipo};
+        \node[campo, fill=corMem, minimum width=1.76cm] at (5.28,0.6) {índice alto};
+        \node[campo, fill=corMem, minimum width=1.76cm] at (7.04,0.6) {índice baixo};
+        \node[campo, fill=corCom, minimum width=1.76cm] at (8.80,0.6) {sub-tipo};
+        \node[campo, fill=corHAL, minimum width=3.52cm] at (10.56,0.6) {reservado};
+        \node[anchor=east] at (-0.2,-0.4) {PID e RAMP};
+        \node[campo, fill=corErr, minimum width=0.44cm] at (0,-0.8) {D};
+        \node[campo, fill=corVM, minimum width=3.08cm] at (0.44,-0.8) {opcode};
+        \node[campo, fill=corMem, minimum width=1.76cm] at (3.52,-0.8) {instância};
+        \node[campo, fill=corCom, minimum width=0.88cm] at (5.28,-0.8) {TB};
+        \node[campo, fill=corHAL, minimum width=0.88cm] at (6.16,-0.8) {res.};
+        \node[campo, fill=corHAL, minimum width=3.52cm] at (7.04,-0.8) {reservado};
+        \node[campo, fill=corHAL, minimum width=3.52cm] at (10.56,-0.8) {reservado};
+    \end{tikzpicture}
+    \vspace{0.1cm}
+    \begin{columns}[T]
+        \begin{column}{0.45\textwidth}
+            \footnotesize
+            \begin{itemize}\setlength\itemsep{0.3em}
+                \item Palavra-base de 32 \textit{bits}: decodificação uniforme
+                \item Tamanho total \textbf{variável}: constantes imediatas em palavras extras (\texttt{SCALE} chega a 24 bytes)
+                \item Blocos PID, RAMP e PWM recebem parâmetros por \texttt{STW} anteriores
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.52\textwidth}
+            \centering\scriptsize\renewcommand{\arraystretch}{0.9}
+            \begin{tabular}{@{}lc@{}}
+                \toprule
+                Grupo & Instruções \\
+                \midrule
+                Controle de fluxo e pilhas & 7 \\
+                Contatos e lógica booleana (com bordas) & 15 \\
+                Armazenamento e bobinas & 5 \\
+                Temporizadores e contadores & 2 \\
+                Aritmética e movimentação (S32/F32) & 26 \\
+                Comparação (S32/F32) & 12 \\
+                Conversão e escalonamento & 4 \\
+                Analógica, PWM, PID e RAMP & 5 \\
+                \midrule
+                \textbf{Total} & \textbf{76} \\
+                \bottomrule
+            \end{tabular}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Blocos funcionais com estado}
+    \begin{columns}[T]
+        \begin{column}{0.47\textwidth}
+            \textbf{Temporizadores e contadores}
+            \begin{itemize}\small\setlength\itemsep{0.3em}
+                \item TON, TOF e TP (IEC 61131-3); bases de 10 ms, 100 ms, 1 s e 1 min
+                \item Tempo medido contra a base do sistema, não por contagem de varreduras
+                \item CTU, CTD e CTUD sensíveis a borda, com \textit{reset} e carga
+                \item RAMP: limitador de taxa de subida e descida
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \textbf{Bloco PID (posicional, forma paralela)}
+            \begin{itemize}\small\setlength\itemsep{0.3em}
+                \item \textbf{Amostragem fixa}: variação da varredura não entra nos termos I e D
+                \item \textbf{Derivativo sobre a PV}: sem \textit{derivative kick}
+                \item \textbf{Anti-\textit{windup}} por integração condicional (\textit{clamping})
+                \item \textbf{\textit{Back-tracking}} no modo manual: transferência sem salto
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Memória e ambiente de execução isolado}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            \centering
+            \begin{tikzpicture}[x=1cm,y=1cm,scale=0.62,transform shape]
+                \node[bloco, fill=corVM, minimum width=3.2cm, minimum height=60mm, font=\small] (vm) at (0,0) {\textbf{Máquina virtual}\\[6pt]\footnotesize acesso por tipo\\e índice, validado\\a cada operação};
+                \node[bloco, fill=corApp, minimum width=6.4cm, minimum height=9mm] (bc) at (6.4,2.4) {\textit{Bytecode} (somente leitura)};
+                \node[bloco, fill=corMem, minimum width=6.4cm, minimum height=9mm] (img) at (6.4,1.2) {Imagens de E/S e memórias (\textit{bits})};
+                \node[bloco, fill=corHW, minimum width=6.4cm, minimum height=9mm] (dr) at (6.4,0) {Registradores de dados (32 \textit{bits})};
+                \node[bloco, fill=corRos, minimum width=6.4cm, minimum height=9mm] (fb) at (6.4,-1.2) {Temporizadores, contadores, PID, RAMP};
+                \node[bloco, fill=corCom, minimum width=6.4cm, minimum height=9mm] (an) at (6.4,-2.4) {Entradas analógicas e saídas PWM};
+                \draw[seta, <-] (vm.east |- bc.west) -- (bc.west);
+                \draw[seta, <->] (vm.east |- img.west) -- (img.west);
+                \draw[seta, <->] (vm.east |- dr.west) -- (dr.west);
+                \draw[seta, <->] (vm.east |- fb.west) -- (fb.west);
+                \draw[seta, <->] (vm.east |- an.west) -- (an.west);
+            \end{tikzpicture}
+        \end{column}
+        \begin{column}{0.42\textwidth}
+            \begin{itemize}\small\setlength\itemsep{0.45em}
+                \item Alocação \textbf{100\% estática}: sem \textit{heap} nem coleta de lixo
+                \item Programa referencia recursos por \textbf{tipo e índice}, nunca por ponteiro
+                \item Índice fora da faixa $\rightarrow$ valor neutro, sem acesso à memória
+                \item Erro de endereçamento fica \textbf{local à instrução}; opcode inválido leva a parada controlada
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Camada de abstração de \textit{hardware} e protocolo}
+    \begin{columns}[T]
+        \begin{column}{0.4\textwidth}
+            \textbf{HAL}
+            \begin{itemize}\small\setlength\itemsep{0.3em}
+                \item Contrato só com funções e tipos primitivos; tipos do fabricante confinados à implementação
+                \item GPIO, USART com DMA, \textit{SysTick} e contador de ciclos, ADC com DMA, PWM e DAC
+                \item VM também \textbf{portada ao RX231} (portagem sem validação)
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.57\textwidth}
+            \centering
+            \begin{tikzpicture}[x=1cm,y=1cm,scale=0.78,transform shape]
+                \node[bloco, fill=corApp, minimum width=2.6cm] (h) at (-3.4,0) {\textit{Host}};
+                \node[bloco, fill=corVM, minimum width=2.6cm] (d) at (3.4,0) {Dispositivo};
+                \draw[thick] (h.south) -- (-3.4,-5.6);
+                \draw[thick] (d.south) -- (3.4,-5.6);
+                \draw[seta] (-3.4,-1.0) -- node[rotulo, above] {\texttt{START\_TRANSFER}} (3.4,-1.0);
+                \draw[seta, dashed] (3.4,-1.7) -- node[rotulo, above] {\texttt{ACK} / \texttt{NACK}} (-3.4,-1.7);
+                \draw[seta] (-3.4,-2.6) -- node[rotulo, above] {\texttt{DATA\_PACKET} $n$} (3.4,-2.6);
+                \draw[seta, dashed] (3.4,-3.3) -- node[rotulo, above] {\texttt{ACK} / \texttt{NACK}} (-3.4,-3.3);
+                \node[rotulo, fill=none] at (0,-3.85) {$\vdots$};
+                \draw[seta] (-3.4,-4.5) -- node[rotulo, above] {\texttt{STOP\_TRANSFER}} (3.4,-4.5);
+                \draw[seta, dashed] (3.4,-5.2) -- node[rotulo, above] {\texttt{ACK} / \texttt{NACK}} (-3.4,-5.2);
+            \end{tikzpicture}\par
+            {\scriptsize Quadros com COBS + CRC16; até 256 bytes de carga útil;\\modos: espera, transferência e depuração}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% ============================================================================ %
+\section{Validação e resultados}
+
+\begin{frame}{Estratégia de validação}
+    \centering
+    \begin{tikzpicture}[x=1cm,y=1cm,scale=0.85,transform shape]
+        \node[bloco, fill=corApp, minimum width=2.7cm] (prog) at (0,0) {Programa de\\teste (montador)};
+        \node[bloco, fill=corCom, minimum width=2.7cm] (down) at (3.6,0) {Transferência\\pelo protocolo};
+        \node[bloco, fill=corVM, minimum width=2.7cm] (run) at (7.2,0) {Execução na\\máquina virtual};
+        \node[bloco, fill=corMem, minimum width=2.7cm] (obs) at (10.8,0) {Imagem de saídas\\(depuração)};
+        \node[bloco, fill=corApp, minimum width=2.7cm] (est) at (0,-2.3) {Vetor de\\estímulos};
+        \node[bloco, fill=corRos, minimum width=2.7cm] (orac) at (7.2,-2.3) {Oráculo (modelo,\\cálculo, norma)};
+        \node[estado, minimum width=2.7cm, fill=corHW] (cmp) at (10.8,-2.3) {Comparação\\e veredito};
+        \draw[seta] (prog) -- (down);
+        \draw[seta] (down) -- (run);
+        \draw[seta] (run) -- (obs);
+        \draw[seta] (obs) -- (cmp);
+        \draw[seta] (orac) -- (cmp);
+        \draw[seta] (est) -- (orac);
+        \draw[seta] (est.north) -- (prog.south);
+    \end{tikzpicture}
+    \vspace{0.3cm}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \small\textbf{Níveis} (ISO/IEC/IEEE 29119)
+            \begin{itemize}\footnotesize
+                \item Unidade, integração, sistema (HIL) e desempenho
+                \item Catálogo de \textbf{25 casos}, 28 roteiros, 236 passos
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.46\textwidth}
+            \small\textbf{Oráculos}
+            \begin{itemize}\footnotesize
+                \item Tabelas-verdade e cálculos independentes
+                \item Modelo de referência executável em \textit{Python}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Bancada de ensaio}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            \centering
+            \includegraphics[height=5.6cm]{bancada-montada}\par
+            \legenda{3.16}{NUCLEO-F767ZI em suporte impresso em 3D, sobre a MicroLAB IFPB}
+        \end{column}
+        \begin{column}{0.42\textwidth}
+            \begin{itemize}\small\setlength\itemsep{0.45em}
+                \item Plataforma didática \textbf{MicroLAB} (IFPB): chaves, LEDs, potenciômetros
+                \item Entradas e memórias forçadas pelos comandos de depuração
+                \item PWM e saída analógica medidas com \textbf{osciloscópio} digital de bancada
+                \item Entrada analógica conferida com multímetro
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Resultados funcionais}
+    \begin{columns}[c]
+        \begin{column}{0.3\textwidth}
+            \destaque{220/220}{passos de verificação funcional conformes}\par\vspace{0.6cm}
+            \destaque{52/52}{pacotes malformados rejeitados com o NACK esperado}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \centering\scriptsize
+            \setlength{\tabcolsep}{4pt}
+            \begin{tabular}{@{}lcc@{}}
+                \toprule
+                Grupo de casos & Passos & Conformes \\
+                \midrule
+                L1--L5: contatos, bobinas, bordas, pilhas & 76 & 76 \\
+                T1--T3: TON, TOF, TP (4 bases de tempo) & 44 & 44 \\
+                C1--C2: CTU, CTD, CTUD, \textit{reset} e carga & 18 & 18 \\
+                N1--N5: aritmética, comparação, escalonamento & 36 & 36 \\
+                A1: entrada analógica, PWM e saída analógica & 7 & 7 \\
+                B1--B3: RAMP e PID & 26 & 26 \\
+                I1--I3: transferência e robustez & 13 & 13 \\
+                \midrule
+                \textbf{Total} & \textbf{220} & \textbf{220} \\
+                \bottomrule
+            \end{tabular}\par\vspace{0.3cm}
+            \begin{itemize}\footnotesize
+                \item S32 exato; F32 dentro da tolerância relativa de $10^{-6}$
+                \item Programa de 4096 bytes (máximo) transferido em 16 pacotes e conferido byte a byte
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Desempenho}
+    \begin{columns}[c]
+        \begin{column}{0.56\textwidth}
+            \centering
+            \begin{tikzpicture}
+                \begin{axis}[
+                    width=\linewidth, height=5.4cm,
+                    xlabel={\textit{Rungs} (5 instruções cada)}, ylabel={Tempo de varredura (ms)},
+                    xmin=0, xmax=210, ymin=0, ymax=10,
+                    grid=major, grid style={gray!25},
+                    tick label style={font=\scriptsize}, label style={font=\footnotesize},
+                    legend style={font=\scriptsize, at={(0.97,0.03)}, anchor=south east},
+                    every axis plot/.append style={thick}]
+                    \addplot[color=ifpbVerde, mark=*] coordinates {(10,0.145) (50,1.924) (100,3.806) (200,7.5)};
+                    \addlegendentry{mínimo}
+                    \addplot[color=ifpbVermelho, mark=square*] coordinates {(10,0.625) (50,2.5) (100,4.9) (200,9.4)};
+                    \addlegendentry{máximo}
+                    \addplot[color=gray, dashed, domain=40:210] {(77+37.1*x)/1000};
+                    \addlegendentry{$77 + 37{,}1\,n$ $\mu$s}
+                \end{axis}
+            \end{tikzpicture}
+        \end{column}
+        \begin{column}{0.42\textwidth}
+            \begin{itemize}\small\setlength\itemsep{0.4em}
+                \item Crescimento \textbf{linear}: $\approx$ 37~$\mu$s por \textit{rung}
+                \item Programa máximo: 7,5 a 9,4 ms por varredura
+                \item 9 a 15~$\mu$s por instrução, quase uniforme entre grupos
+            \end{itemize}
+            \vspace{0.2cm}
+            \centering\small
+            \begin{tabular}{@{}lcc@{}}
+                \toprule
+                Memória & Usada & Ocupação \\
+                \midrule
+                \textit{Flash} & 76,67 KB & 3,74\% \\
+                RAM & 15,6 KB & 3,05\% \\
+                \bottomrule
+            \end{tabular}\par\vspace{0.2cm}
+            {\scriptsize Configuração de depuração: sem otimização e sem \textit{cache} de instrução}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Bloco PID em malha fechada (HIL)}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            \centering
+            \includegraphics[width=\linewidth]{hil-comparativo}\par
+            \legenda{B.2}{PV das cinco plantas com o mesmo controlador ($SP = 50$)}
+        \end{column}
+        \begin{column}{0.43\textwidth}
+            {\small PID do \textit{firmware} + \textit{Analog Discovery 3} + planta simulada no MATLAB; $K_p = 0{,}4$; $K_i = 0{,}05$; $K_d = 0$}\par\vspace{0.2cm}
+            \centering\scriptsize
+            \setlength{\tabcolsep}{3pt}
+            \begin{tabular}{@{}lcc@{}}
+                \toprule
+                Planta & \textit{Overshoot} & Acomod. \\
+                \midrule
+                1ª ordem rápida & 0,3\% & 4,0 s \\
+                1ª ordem lenta & 26,7\% & 76,1 s \\
+                Atraso de transporte & 47,2\% & ---$^*$ \\
+                Integrador puro & 6,2\% & 34,0 s \\
+                2ª ordem subamortecida & 42,2\% & 28,9 s \\
+                \bottomrule
+            \end{tabular}\par\vspace{0.2cm}
+            {\tiny\raggedright $^*$não convergiu na janela de 90 s.\par Ensaio realizado na plataforma de desenvolvimento do \textit{firmware}; não repetido no STM32F767ZI.\par}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Defeitos revelados pelos ensaios}
+    \small
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{3.5cm}@{}}
+        \toprule
+        Defeito & Manifestação & Correção \\
+        \midrule
+        Recepção serial por DMA & Evento de meia transferência reentregava os primeiros 256 bytes & Entrega só dos bytes novos \\
+        CRC encadeado & Valor inicial ignorado; programas em mais de um pacote rejeitados & Valor inicial respeitado \\
+        Máquina de estados de conexão & Ramos de erro com estados e NACKs de outros modos & Estados e códigos corrigidos \\
+        Contador de ciclos & Tempo de varredura lido como nulo & Desbloqueio na inicialização \\
+        \midrule
+        Especificação da ISA & 3 divergências com o \textit{firmware} & Apêndice corrigido \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.2cm}
+    \begin{block}{}
+        \small Três defeitos só apareceram com programas maiores que um pacote ou com pacotes malformados --- valor dos testes além do caso nominal.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Limitações}
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item Validação cruzada contra os modelos \textit{Simulink}/\textit{Stateflow} \textbf{não realizada}
+        \item Malha fechada HIL \textbf{não repetida} no STM32F767ZI
+        \item Portagem ao RX231 \textbf{sem validação}
+        \item Desempenho medido apenas na configuração de depuração; caso de 10 \textit{rungs} fora da reta
+        \item Bancada com uma entrada analógica ligada; saída analógica de 0 a 3,3 V
+        \item Profundidade das pilhas \textbf{não verificada na carga nem sinalizada}: com 17 níveis a varredura é interrompida sem erro
+    \end{itemize}
+\end{frame}
+
+% ============================================================================ %
+\section{Considerações finais}
+
+\begin{frame}{Conclusões}
+    \begin{columns}[T]
+        \begin{column}{0.6\textwidth}
+            \begin{itemize}\setlength\itemsep{0.5em}
+                \item VM de lógica \textit{Ladder} cujo motor depende da plataforma \textbf{apenas pelo contrato da HAL}
+                \item ISA de 76 instruções, memória estática com acesso validado e protocolo COBS + CRC16
+                \item Todos os objetivos específicos atendidos, com as ressalvas apresentadas
+                \item Validação sistemática revelou e corrigiu defeitos reais
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.36\textwidth}
+            \destaque{76}{instruções}\par\vspace{0.3cm}
+            \destaque{220/220}{verificações conformes}\par\vspace{0.3cm}
+            \destaque{< 10 ms}{varredura do maior programa}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Trabalhos futuros}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Estender o modelo \textit{Simulink}/\textit{Stateflow} ao repertório completo e executar a validação cruzada
+        \item Repetir os ensaios HIL no STM32F767ZI e adicionar condicionamento para 0--10 V
+        \item Medir a varredura com otimização e \textit{cache} habilitados; caracterizar o \textit{jitter}
+        \item Rejeitar na carga programas que excedam as pilhas e sinalizar execução interrompida
+        \item Executar o catálogo de validação ao RX231
+        \item Ampliar a bancada e realizar ensaios de longa duração e de injeção de falhas
+    \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- %
+\begin{frame}[plain,noframenumbering]
+    \begin{tikzpicture}[remember picture,overlay]
+        \fill[ifpbVerde] (current page.north west) rectangle ([yshift=-0.25cm]current page.north east);
+        \fill[ifpbVerde] (current page.south west) rectangle ([yshift=0.25cm]current page.south east);
+    \end{tikzpicture}
+    \centering\vfill
+    {\color{ifpbEscuro}\Huge\bfseries Obrigado!\par}
+    \vspace{0.5cm}
+    {\color{ifpbVerde}\rule{3cm}{1.5pt}}\par
+    \vspace{0.5cm}
+    {\large Gabriel Domingos de Medeiros}\par
+    \vspace{0.15cm}
+    {\small Orientador: Prof. Fagner de Araújo Pereira}\par
+    \vfill
+\end{frame}
+
+\end{document}

@@ -14,7 +14,7 @@ Nesse cenário, contudo, a expansão do setor convive com uma forte fragmentaç�
 
 A lógica \textit{Ladder} (\textit{Ladder Diagram}) é uma das cinco linguagens de programação padronizadas pela IEC 61131-3 para controladores industriais, caracterizada pela representação gráfica de contatos e bobinas que remete aos antigos diagramas elétricos a relés, o que a tornou historicamente a linguagem mais difundida na automação industrial.
 Uma máquina virtual, por sua vez, corresponde a uma camada de \textit{software} capaz de interpretar um conjunto de instruções (\textit{bytecode}) de forma independente do \textit{hardware} subjacente --- de modo análogo ao papel desempenhado por máquinas virtuais de propósito geral em outros domínios da computação.
-Reunir esses dois conceitos exige a definição de uma Arquitetura de Conjunto de Instruções (\textit{ISA} --- \textit{Instruction Set Architecture}) customizada, de palavra-base de 32 \textit{bits}, projetada para otimizar o processo de busca e decodificação (\textit{fetch-decode}) e garantir o determinismo do tempo de varredura; a pesquisa foca especificamente na migração dessa arquitetura para microcontroladores da família \textit{STM32} (núcleo \textit{ARM Cortex-M7}), explorando técnicas de abstração de \textit{hardware} (\textit{HAL}) e metodologias de \textit{Model-Based Design}.
+Reunir esses dois conceitos exige a definição de uma Arquitetura de Conjunto de Instruções (\textit{ISA} --- \textit{Instruction Set Architecture}) customizada, de palavra-base de 32 \textit{bits}, projetada para otimizar o processo de busca e decodificação (\textit{fetch-decode}) e favorecer o determinismo do tempo de varredura; a pesquisa foca especificamente na migração dessa arquitetura para microcontroladores da família \textit{STM32} (núcleo \textit{ARM Cortex-M7}), explorando técnicas de abstração de \textit{hardware} (\textit{HAL}) e a modelagem executável de referência, em linha com a abordagem de \textit{Model-Based Design} (\textit{MBD}).
 Propõe-se ainda a segregação estrutural entre o motor de execução (\textit{firmware} estático) e a lógica de aplicação (\textit{bytecode} tratado como dado), estabelecendo um ambiente de execução isolado (\textit{sandbox}) que previne falhas críticas de processamento e viabiliza a gestão segura do ciclo de vida da aplicação industrial.
 
 Apesar do crescimento do setor, a rigidez das arquiteturas convencionais de CLPs impõe barreiras significativas à inovação, dificultando a portabilidade de algoritmos de controle para plataformas de \textit{hardware} mais modernas e acessíveis sem a necessidade de reengenharia completa do \textit{firmware}.
@@ -25,7 +25,7 @@ Embora eficiente em termos de tempo de execução, essa metodologia funde a lóg
 Adicionalmente, a execução do código traduzido diretamente no processador elimina barreiras de proteção inerentes a sistemas operacionais: um erro na modelagem da lógica do usuário pode resultar em falhas críticas do sistema, comprometendo a estabilidade do equipamento industrial.
 
 Por outro lado, abordagens alternativas baseadas em interpretadores de linguagens de \textit{script} genéricas, como o \textit{MicroPython} \cite{micropython:2025}, falham em atender aos requisitos de tempo real estrito da automação industrial, devido à gestão não determinística de memória (\textit{Garbage Collection}), que introduz variações inaceitáveis no tempo de varredura.
-Diante do exposto, o problema técnico enfrentado por este trabalho consiste na ausência de uma camada de virtualização eficiente e aberta que permita a execução segura e determinística de lógicas de controle padronizadas em microcontroladores de propósito geral, garantindo a fidelidade comportamental entre o modelo projetado em ambiente de simulação e o sistema embarcado final.
+Diante do exposto, o problema técnico enfrentado por este trabalho consiste na ausência de uma camada de virtualização eficiente e aberta que permita executar, de forma previsível e verificável, lógicas de controle padronizadas em microcontroladores de propósito geral, com a correção do comportamento conferida frente a modelos de referência.
 
 
 %% ------------------------------------------------------------------------- %%
@@ -35,18 +35,18 @@ Diante do exposto, o problema técnico enfrentado por este trabalho consiste na 
 \subsection{Objetivo Geral}
 \label{sec:objgeral}
 
-Diante do problema apresentado, este trabalho tem como objetivo geral desenvolver e validar uma máquina virtual embarcada capaz de interpretar \textit{bytecode} de lógica \textit{Ladder} com fidelidade semântica à norma IEC 61131-3, executando de forma determinística e agnóstica de \textit{hardware} em um microcontrolador da família \textit{STM32}.
+Diante do problema apresentado, este trabalho tem como objetivo geral desenvolver e avaliar experimentalmente uma máquina virtual embarcada para interpretação de programas de controle em lógica \textit{Ladder}, baseada em uma arquitetura de conjunto de instruções própria e em uma camada de abstração de \textit{hardware}, investigando sua correção funcional, robustez e desempenho temporal na plataforma STM32F767ZI.
 
 \subsection{Objetivos Específicos}
 \label{sec:objespecificos}
 
 \begin{itemize}
 	\item Especificar e documentar formalmente uma Arquitetura de Conjunto de Instruções (\textit{ISA}) de 32 \textit{bits}, compatível com as primitivas operacionais do subconjunto \textit{Ladder Diagram} da IEC 61131-3;
-	\item Modelar lógicas de controle de referência em ambiente \textit{Simulink}/\textit{Stateflow}, segundo a metodologia de \textit{Model-Based Design};
+	\item Modelar, em ambiente \textit{Simulink}/\textit{Stateflow}, o ciclo de varredura e um subconjunto das instruções como especificação executável da máquina virtual, em linha com a abordagem de \textit{Model-Based Design};
 	\item Implementar, em linguagem C, o motor de execução (\textit{VM}) responsável pelo ciclo de busca, decodificação e execução do \textit{bytecode};
 	\item Desenvolver uma Camada de Abstração de \textit{Hardware} (\textit{HAL}) para o microcontrolador \textit{STM32F7} (núcleo \textit{ARM Cortex-M7});
-	\item Validar cruzadamente o comportamento da \textit{VM} embarcada frente ao modelo de referência simulado, comparando as tabelas de imagem de saída para um mesmo conjunto de estímulos de entrada;
-	\item Analisar quantitativamente o desempenho da solução, mensurando o tempo de varredura (\textit{scan cycle}) e o consumo de memória \textit{RAM} e \textit{Flash}.
+	\item Validar a correção funcional e a robustez da \textit{VM} embarcada no STM32F767ZI frente a um modelo de referência executável em \textit{Python}, a tabelas-verdade e a cálculos independentes, comparando as tabelas de imagem de saída para um mesmo conjunto de estímulos de entrada; a validação cruzada contra os modelos \textit{Simulink}/\textit{Stateflow}, que cobrem apenas um subconjunto das instruções, é reconhecida como limitação do trabalho;
+	\item Analisar quantitativamente o desempenho da solução, mensurando o tempo de varredura (\textit{scan cycle}) e o consumo de memória de acesso aleatório (\textit{RAM}) e \textit{Flash}.
 \end{itemize}
 
 
@@ -56,7 +56,7 @@ Diante do problema apresentado, este trabalho tem como objetivo geral desenvolve
 
 A relevância deste trabalho decorre da lacuna identificada entre as soluções de código aberto disponíveis e os requisitos de portabilidade e determinismo da automação industrial.
 Ao segregar o motor de execução da lógica de aplicação, a arquitetura proposta elimina a necessidade de recompilação do \textit{firmware} a cada alteração da lógica \textit{Ladder}, reduzindo o tempo de comissionamento e o risco de falhas decorrentes de atualizações completas de memória.
-O caráter de ambiente isolado (\textit{sandbox}) confere ainda uma camada de segurança inexistente nas soluções que traduzem a lógica do usuário diretamente para código nativo, contendo eventuais erros estruturais antes que comprometam a estabilidade do sistema embarcado.
+O caráter de ambiente isolado (\textit{sandbox}) confere ainda uma camada de proteção inexistente nas soluções que traduzem a lógica do usuário diretamente para código nativo: os acessos à memória são validados, e erros de endereçamento do programa não alcançam regiões alheias às alocadas ao usuário; a proteção contra outros tipos de erro, como o excesso de profundidade das pilhas, é tratada como limitação desta versão (Subseção~\ref{sub:discussao-resultados}).
 
 Do ponto de vista social e econômico, a proposta de uma solução aberta e portável para múltiplas plataformas de \textit{hardware} contribui para reduzir o aprisionamento tecnológico a fabricantes específicos, democratizando o acesso a tecnologias de automação hoje concentradas em soluções proprietárias de alto custo.
 
@@ -65,9 +65,9 @@ Do ponto de vista social e econômico, a proposta de uma solução aberta e port
 \section{Estrutura do Documento}
 \label{sec:organizacao}
 
-A metodologia adotada caracteriza-se como pesquisa aplicada de natureza experimental e abordagem predominantemente quantitativa, estruturada em etapas sequenciais com entregas incrementais que partem da especificação formal da arquitetura até a validação funcional integrada ao \textit{hardware}; o detalhamento de cada etapa --- especificação da \textit{ISA}, modelagem de referência, implementação do motor de execução, desenvolvimento da \textit{HAL}, integração com \textit{hardware}, validação cruzada e análise de desempenho --- é apresentado nos capítulos de desenvolvimento deste trabalho.
+A metodologia adotada caracteriza-se como pesquisa aplicada de natureza experimental e abordagem predominantemente quantitativa, estruturada em etapas sequenciais com entregas incrementais que partem da especificação formal da arquitetura até a validação funcional integrada ao \textit{hardware}; o detalhamento de cada etapa --- especificação da \textit{ISA}, modelagem executável de um subconjunto, implementação do motor de execução, desenvolvimento da \textit{HAL}, integração com \textit{hardware}, validação frente a modelo de referência e análise de desempenho --- é apresentado nos capítulos de desenvolvimento deste trabalho.
 
 O restante deste trabalho está organizado da seguinte forma: o Capítulo~\ref{cap:fundamentacao} apresenta a fundamentação teórica, contemplando a norma IEC 61131-3, os trabalhos relacionados e o estado da prática em soluções para execução de lógicas de controle industrial, além dos conceitos de arquitetura que sustentam a solução proposta.
 O Capítulo~\ref{cap:implementacao} descreve a implementação --- arquitetura, modelagem em \textit{Simulink}/\textit{Stateflow}, plataforma-alvo, máquina virtual e conjunto de instruções, modelo de memória, camada de abstração de \textit{hardware} e protocolo de comunicação --- com a justificativa de cada escolha de projeto, e apresenta a estratégia de validação, o catálogo de testes e os resultados dos ensaios sobre a plataforma-alvo.
 Seguem-se as considerações finais e as sugestões para trabalhos futuros, no Capítulo~\ref{cap:finais}.
-A especificação completa do conjunto de instruções, os ensaios do bloco de controle PID e o registro do ensaio de robustez do protocolo constam dos apêndices.
+A especificação completa do conjunto de instruções, os ensaios do bloco de controle proporcional-integral-derivativo (PID) e o registro do ensaio de robustez do protocolo constam dos apêndices.
