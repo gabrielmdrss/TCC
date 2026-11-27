@@ -6,7 +6,7 @@
 Os conceitos que sustentam a solução --- Arquitetura de Conjunto de Instruções (\textit{ISA}), Camada de Abstração de \textit{Hardware} (\textit{HAL}), ambiente de execução isolado (\textit{sandbox}) e \textit{Model-Based Design} --- foram apresentados no Capítulo~\ref{cap:fundamentacao}.
 Este capítulo descreve como cada um deles se materializa na implementação: a arquitetura em camadas (Seção~\ref{sec:visao-geral-implementacao}), a modelagem em \textit{Simulink}/\textit{Stateflow}, etapa que precede o \textit{firmware} (Seção~\ref{sec:stateflow-mbd}), a plataforma-alvo (Seção~\ref{sec:plataforma-alvo}), a máquina virtual e o conjunto de instruções (Seção~\ref{sec:vm-isa}), o modelo de memória e o ambiente de execução isolado (Seção~\ref{sec:memoria-sandbox}), a camada de abstração de \textit{hardware} (Seção~\ref{sec:hal-implementacao}), o protocolo de comunicação (Seção~\ref{sec:protocolo}), a estratégia de validação (Seção~\ref{sec:validacao-testes}) e os resultados dos ensaios (Seção~\ref{sec:resultados-ensaios}).
 A especificação completa do conjunto de instruções, os ensaios do bloco de controle PID e o registro do ensaio de robustez do protocolo constam, respectivamente, do \ref{ape:isa}, do \ref{ape:pid} e do \ref{ape:protocolo}.
-Cada escolha de projeto é acompanhada de sua justificativa, reunidas no Quadro~\ref{qua:escolhas-projeto}.
+Cada escolha de projeto é acompanhada de sua justificativa, reunidas nos Quadros~\ref{qua:escolhas-projeto} e~\ref{qua:escolhas-projeto-2}.
 
 \tikzset{
     bloco/.style={draw, rounded corners=2pt, align=center, font=\small, fill=gray!10, inner sep=4pt, minimum height=8mm},
@@ -31,9 +31,9 @@ Cada escolha de projeto é acompanhada de sua justificativa, reunidas no Quadro~
 \label{sec:visao-geral-implementacao}
 
 A solução é organizada em quatro módulos sobrepostos a uma fronteira de portabilidade, como mostra a Figura~\ref{fig:arquitetura-geral}.
-O módulo de máquina virtual reúne o motor de execução e o conjunto de instruções; o módulo de mapas de memória guarda o estado de todos os elementos endereçáveis pelo programa (entradas, saídas, memórias auxiliares, temporizadores, contadores, blocos de controle e registradores de dados); o módulo de comunicação implementa o protocolo com a ferramenta de \textit{host}, com verificação de integridade por redundância cíclica de 16 \textit{bits} (\textit{Cyclic Redundancy Check}, CRC16); e a camada de abstração de \textit{hardware} concentra todo o acesso aos periféricos do microcontrolador.
+O módulo de máquina virtual reúne o motor de execução e o conjunto de instruções; o módulo de mapas de memória guarda o estado de todos os elementos endereçáveis pelo programa (entradas, saídas, memórias auxiliares, temporizadores, contadores, blocos de controle e registradores de dados); o módulo de comunicação implementa o protocolo com a ferramenta de \textit{host}, com verificação de integridade por redundância cíclica de 16 \textit{bits} (\textit{Cyclic Redundancy Check}, CRC16); e a camada de abstração de \textit{hardware} concentra o acesso aos periféricos do microcontrolador.
 O programa do usuário é compilado para \textit{bytecode}, transferido ao dispositivo pelo protocolo serial e armazenado como dado somente leitura, de modo que a lógica de aplicação nunca acessa periféricos diretamente: ela é apenas percorrida pela máquina virtual, e esta, por sua vez, só interage com o \textit{hardware} através do contrato da camada de abstração.
-Essa fronteira única entre o motor de execução e o microcontrolador é o que torna o motor de execução independente da plataforma, conforme discutido na Seção~\ref{sec:fundamentos-solucao}.
+Essa fronteira entre o motor de execução e o microcontrolador é o que torna a máquina virtual portável, conforme discutido na Seção~\ref{sec:fundamentos-solucao}: o motor e os mapas de memória não referenciam tipos, registradores nem bibliotecas do fabricante.
 
 \begin{figurafixa}
     \centering
@@ -42,7 +42,7 @@ Essa fronteira única entre o motor de execução e o microcontrolador é o que 
         \node[bloco, fill=corVM, minimum width=3.0cm, minimum height=14mm, font=\footnotesize] (vm) at (-3.8,3.0) {Máquina virtual:\\motor de execução\\e instruções};
         \node[bloco, fill=corMem, minimum width=3.0cm, minimum height=14mm, font=\footnotesize] (map) at (0,3.0) {Mapas de memória:\\imagens de E/S\\e blocos funcionais};
         \node[bloco, fill=corCom, minimum width=3.0cm, minimum height=14mm, font=\footnotesize] (com) at (3.8,3.0) {Comunicação:\\enquadramento COBS\\e CRC16};
-        \node[bloco, fill=corHAL, minimum width=10.4cm] (hal) at (0,1.1) {Camada de abstração de \textit{hardware} (contrato único com o microcontrolador)};
+        \node[bloco, fill=corHAL, minimum width=10.4cm] (hal) at (0,1.1) {Camada de abstração de \textit{hardware} (contrato com o microcontrolador)};
         \node[bloco, fill=corHW, minimum width=10.4cm] (mcu) at (0,-0.1) {Microcontrolador STM32F767ZI e periféricos};
         \node[bloco, fill=white, minimum width=2.4cm, minimum height=14mm] (host) at (8.6,3.0) {Ferramenta\\de \textit{host}};
         \draw[seta] (vm.north |- app.south) -- (vm.north);
@@ -51,7 +51,9 @@ Essa fronteira única entre o motor de execução e o microcontrolador é o que 
         \draw[seta] (vm.south) -- (vm.south |- hal.north);
         \draw[seta] (map.south) -- (map.south |- hal.north);
         \draw[seta] (com.south) -- (com.south |- hal.north);
+        \node[bloco, fill=corHAL, minimum width=2.4cm, minimum height=14mm, font=\footnotesize] (aux) at (8.6,1.1) {\textit{Flash} interna\\e identificador\\(fora da HAL)};
         \draw[seta] (hal) -- (mcu);
+        \draw[seta, dashed] (aux.south) |- (mcu.east);
         \draw[seta, <->] (com) -- node[rotulo, above] {serial} (host);
     \end{tikzpicture}
     \captionof{figure}{Visão geral dos módulos do \textit{firmware} e fronteira de portabilidade}
@@ -104,6 +106,8 @@ A metodologia de \textit{Model-Based Design}, fundamentada na Seção~\ref{sec:f
 Este trabalho adota apenas parte dessa abordagem: o modelo precede e orienta a implementação, mas cobre um subconjunto do repertório e não foi empregado para gerar código nem executado como referência da validação (Subseção~\ref{sub:modelo-vm}).
 Nessa linha, a modelagem é a primeira etapa da implementação: precede o desenvolvimento do \textit{firmware} e independe do microcontrolador, de modo que as decisões nela tomadas --- a estrutura do ciclo de varredura, a separação entre busca, decodificação e execução, e o estado que cada instrução manipula --- orientam a organização da máquina virtual descrita nas seções seguintes.
 Os modelos em \textit{Simulink}/\textit{Stateflow} cumprem, neste trabalho, três papéis: especificam, de forma executável, o comportamento da máquina virtual como um todo (Subseção~\ref{sub:modelo-vm}); fundamentam um procedimento de validação cruzada com a máquina virtual embarcada, descrito adiante e não executado neste trabalho (Subseção~\ref{sub:modelo-vm}); e reproduzem, em malha aberta, as plantas dos ensaios \textit{Hardware-in-the-Loop} (\textit{HIL}) do bloco PID, extensão da abordagem voltada à simulação com o \textit{hardware} e não à modelagem do bloco (Subseção~\ref{sub:modelo-pid}).
+Os modelos e a rotina da planta \textit{HIL} foram desenvolvidos em \textit{MATLAB} e \textit{Simulink}, com licença estudantil.
+Por se tratar de ferramentas comerciais, registra-se que o \textit{firmware}, o oráculo e os \textit{scripts} de ensaio usam apenas \textit{Python} e as ferramentas gratuitas do fabricante do microcontrolador, e que a modelagem e a planta simulada admitem alternativas de código aberto, como \textit{Scilab}/\textit{Xcos}, \textit{GNU Octave} e \textit{OpenModelica}, o que consta como sugestão de trabalho futuro.
 
 %% ------------------------------------------------------------------------- %%
 \subsection{Modelo da máquina virtual}
@@ -483,7 +487,7 @@ Diferentemente da compilação para código nativo, na qual um erro de lógica e
 \label{sec:hal-implementacao}
 
 O contrato da camada de abstração expõe somente funções e tipos primitivos, organizados por grupo de periférico, e nenhum tipo do fabricante do microcontrolador aparece nessa interface: eles ficam confinados à implementação.
-É essa separação entre contrato e implementação que faz da camada o único ponto do \textit{firmware} dependente do microcontrolador, e que reduz a adaptação a outra plataforma à reimplementação dela.
+É essa separação entre contrato e implementação que mantém o motor de execução e os mapas de memória livres de dependências do fabricante, e que reduz a adaptação a outra plataforma à reimplementação da camada e de dois pontos auxiliares, descritos adiante.
 O Quadro~\ref{qua:hal} associa cada grupo de funções ao periférico do STM32F767ZI que o implementa.
 
 \begin{quadrofixo}
@@ -511,8 +515,12 @@ O Quadro~\ref{qua:hal} associa cada grupo de funções ao periférico do STM32F7
     \fonte{Elaborado pelo autor (2026), com base em \cite{st:ds11532,st:rm0410,st:um1974}.}
 \end{quadrofixo}
 
-Como indício prático da separação entre contrato e implementação, a máquina virtual também foi portada para uma segunda plataforma, o microcontrolador RX231.
-Essa portagem não foi acompanhada dos ensaios do catálogo de validação, executados apenas no STM32F767ZI: demonstram-se, assim, a separação arquitetural das dependências de \textit{hardware} e a viabilidade da portagem, mas não a validação funcional nem de desempenho na segunda plataforma.
+A portabilidade da máquina virtual decorre dessa organização.
+Para levá-la a outro microcontrolador, reimplementam-se os grupos de funções do Quadro~\ref{qua:hal} e dois pontos auxiliares que também dependem do dispositivo: a gravação do \textit{bytecode} na \textit{Flash} interna, cujos setores de apagamento e endereços variam entre famílias, e a leitura do identificador único do circuito, que compõe o identificador de \textit{hardware} do protocolo.
+O motor de execução, os mapas de memória, o protocolo e o conjunto de instruções permanecem inalterados, e o código, escrito em linguagem C, não recorre a sistema operacional.
+O código assume palavras de 32 \textit{bits} e ponto flutuante de precisão simples (IEEE 754), em \textit{hardware} ou por biblioteca.
+Como referência de dimensionamento, a ocupação medida na plataforma-alvo (Tabela~\ref{tab:resultados-p2}) é de 76,67~KB de \textit{Flash} e 15,6~KB de RAM, na configuração de depuração.
+Nesta versão a portabilidade é uma propriedade de projeto avaliada em uma única plataforma: os ensaios do catálogo foram executados apenas no STM32F767ZI.
 
 A implementação utiliza a biblioteca de \textit{HAL} fornecida pelo fabricante (\textit{STM32Cube HAL}), em vez do acesso direto a registradores (\textit{Low-Layer}), por dois motivos.
 O código de inicialização gerado pela ferramenta \textit{STM32CubeMX} reduz o risco de erro de configuração de registradores, cuja depuração consome tempo desproporcional ao ganho de desempenho da alternativa de baixo nível nesta aplicação; e, como a camada de abstração do projeto já é uma fronteira própria, o eventual sobrecusto da biblioteca do fabricante fica contido nela e não se propaga ao motor de execução.
@@ -599,7 +607,7 @@ A Figura~\ref{fig:fluxo-validacao} resume o fluxo de um caso de teste.
 \end{figurafixa}
 
 O critério de aceitação depende do grupo: nas lógicas de contatos e bobinas exige-se igualdade bit a bit da imagem de saídas em todas as varreduras; nos temporizadores admite-se erro de até uma varredura mais a resolução da base de tempo; nas grandezas numéricas comparam-se os resultados com o cálculo do oráculo dentro da tolerância do tipo (exata para \textit{S32}, relativa para \textit{F32}).
-Os Quadros~\ref{qua:testes-logica} a~\ref{qua:testes-integracao} organizam a cobertura pelo repertório de instruções do Quadro~\ref{qua:grupos-instrucoes}, de modo que cada grupo tenha ao menos um caso associado.
+Os Quadros~\ref{qua:testes-logica} a~\ref{qua:testes-integracao} organizam a cobertura pelo repertório de instruções do Quadro~\ref{qua:grupos-instrucoes}, de modo que cada grupo tenha ao menos um caso associado; a justificativa do número de passos consta da Subseção~\ref{sub:discussao-resultados}.
 O conjunto completo foi conduzido sobre o STM32F767ZI, e a coluna de situação registra o estado de cada caso; os resultados constam da Seção~\ref{sec:resultados-ensaios}, do \ref{ape:pid} e do \ref{ape:protocolo}.
 
 \begin{quadrofixo}
@@ -718,12 +726,14 @@ O conjunto completo foi conduzido sobre o STM32F767ZI, e a coluna de situação 
 \end{quadrofixo}
 
 
+
 %% ------------------------------------------------------------------------- %%
 \section{Resultados dos Ensaios}
 \label{sec:resultados-ensaios}
 
 Esta seção apresenta os resultados da execução do plano de testes da Seção~\ref{sec:validacao-testes} sobre o STM32F767ZI.
 Os 25 casos do catálogo foram conduzidos em 28 roteiros --- o caso L4 foi dividido em três (ramificações e pilhas de 16 e de 17 níveis) e o caso I3 em dois (opcode inválido e índice fora da faixa) ---, num total de 236 passos, dos quais 220 são verificações funcionais e 16 são medições de desempenho.
+O número de verificações decorre do critério de cobertura do catálogo, e não de dimensionamento estatístico (Subseção~\ref{sub:discussao-resultados}).
 As 220 verificações foram registradas como conformes ao resultado esperado.
 
 Cada roteiro é uma sequência de passos.
@@ -973,6 +983,7 @@ Cada \textit{rung} do programa de ensaio tem cinco instruções (\texttt{SOR}, \
 O ajuste linear aos programas de 50 a 200 \textit{rungs} resulta em cerca de $77 + 37{,}1\,n$~$\mu$s, com $n$ o número de \textit{rungs}: o tempo de varredura cresce linearmente com o tamanho do programa, como previsto, e o maior programa suportado (4096 bytes, cerca de 204 \textit{rungs}) leva de 7,5 a 9,4 ms por varredura.
 O programa de 10 \textit{rungs} fica abaixo da reta (145~$\mu$s contra cerca de 450~$\mu$s previstos), o que os dados coletados não explicam.
 A razão entre o máximo e o mínimo é de 1,25 a 1,30 nos programas de 50 a 200 \textit{rungs}.
+Os valores são o mínimo e o máximo lidos na ferramenta de depuração, sem a série de amostras, de modo que média e desvio padrão não são informados; sua determinação, instrução a instrução e sob diferentes condições de dados de entrada, consta como trabalho futuro.
 
 A Tabela~\ref{tab:resultados-p2} apresenta a ocupação de memória, lida no analisador de compilação do ambiente de desenvolvimento, na mesma configuração.
 
@@ -1026,6 +1037,10 @@ O custo líquido por instrução divide o líquido do bloco pelo número $k$ de 
 \label{sub:discussao-resultados}
 
 Todos os casos do catálogo foram executados sobre o STM32F767ZI, e os resultados funcionais confirmam o comportamento especificado para a lógica de contatos, temporização, contagem, aritmética, escalonamento e blocos de controle, além da robustez do protocolo e da máquina virtual diante de entradas inválidas.
+O número de passos não resulta de dimensionamento estatístico: a execução é funcionalmente determinística --- dados o programa, as entradas, o estado da memória e a base de tempo, a imagem de saídas é única ---, de modo que o interesse está em escolher estímulos que revelem defeitos, e não em amostrar uma população.
+Os passos foram definidos por técnicas de projeto de casos de teste \cite{iso:29119-4}: tabela-verdade exaustiva quando o espaço de entradas é pequeno (oito combinações no caso L1 e dezesseis no L4), análise de valores-limite nos blocos numéricos e analógicos, transições de estado nos temporizadores e contadores e injeção de entradas inválidas na robustez.
+O critério de suficiência é a cobertura: todo grupo do repertório tem ao menos um caso, e 75 dos 76 \textit{opcodes} aparecem em ao menos um programa do catálogo, sendo a exceção a instrução \texttt{NOP}, que não realiza operação.
+O total de verificações é, portanto, consequência do catálogo, e não uma meta; sua conformidade não prova a ausência de defeitos, como mostram os defeitos que só surgiram com programas maiores que um pacote ou com pacotes malformados (Quadro~\ref{qua:defeitos}).
 Os ensaios cumpriram também o papel de detecção de defeitos (Quadro~\ref{qua:defeitos}): quatro defeitos de implementação e três divergências de especificação foram revelados por casos de teste e corrigidos, e três deles --- o CRC encadeado, o tratamento do pacote em mais de um bloco e a máquina de estados de conexão --- só apareceram com programas maiores que um pacote ou com pacotes malformados, não com os casos funcionais mínimos.
 
 \begin{quadrofixo}
@@ -1061,8 +1076,8 @@ Os resultados têm limitações que delimitam o que se pode afirmar.
 Primeiro, o resultado esperado vem de tabelas-verdade, de cálculo independente e de um modelo de referência executável em \textit{Python} que reproduz a semântica do conjunto de instruções, e não da execução dos modelos \textit{Simulink}/\textit{Stateflow} da Seção~\ref{sec:stateflow-mbd}, que cobrem um subconjunto do repertório, com codificação própria de 8 \textit{bits}; a validação cruzada contra esses modelos não foi realizada.
 Segundo, a bancada implementa cinco entradas e dez saídas digitais e uma única entrada analógica ligada, e a saída analógica opera de 0 a 3,3 V, sem o estágio de condicionamento para 0 a 10 V.
 Terceiro, a malha fechada com planta simulada não foi repetida no STM32F767ZI.
-Quarto, as medições de desempenho cobrem uma única configuração de compilação, e o caso de 10 \textit{rungs} não segue o comportamento linear dos demais.
-Quinto, a portagem ao RX231 não foi acompanhada dos ensaios do catálogo, de modo que a portabilidade prática da máquina virtual não foi validada.
+Quarto, as medições de desempenho cobrem uma única configuração de compilação, registram apenas o mínimo e o máximo, sem média nem desvio padrão, e o caso de 10 \textit{rungs} não segue o comportamento linear dos demais.
+Quinto, a portabilidade é uma propriedade de projeto avaliada em uma única plataforma: os ensaios foram executados apenas no STM32F767ZI, e a portabilidade prática, com validação funcional e de desempenho em outro microcontrolador, não foi demonstrada.
 Sexto, a máquina virtual não verifica, na carga, a profundidade que o programa exige das pilhas lógica e de blocos, nem sinaliza o excesso: com a pilha lógica cheia, \texttt{MPS} encerra a varredura sem acionar o estado de erro (caso L4, 17 níveis) e, pela análise do código do \textit{firmware}, com a pilha de blocos cheia \texttt{LD} e \texttt{LDN} deixam de empilhar, o que pode alterar a lógica (comportamento não ensaiado).
 Reconhece-se a lacuna como limitação desta versão; a mitigação proposta --- rejeitar o \textit{bytecode} na carga, sinalizar a execução interrompida e definir o estado das saídas --- consta do Capítulo~\ref{cap:finais}.
 Essas limitações orientam as sugestões do Capítulo~\ref{cap:finais}.
@@ -1071,9 +1086,9 @@ Essas limitações orientam as sugestões do Capítulo~\ref{cap:finais}.
 \section{Síntese}
 \label{sec:sintese-implementacao}
 
-Este capítulo apresentou a implementação da solução cujos fundamentos foram estabelecidos no Capítulo~\ref{cap:fundamentacao}: um motor de execução \textit{fetch-decode-execute} com palavra-base de instrução de 32 \textit{bits} e despacho em tempo constante; blocos funcionais com estado segregado em mapas de memória de acesso validado; uma camada de abstração que confina ao contrato de um único módulo toda a dependência do STM32F767ZI; um protocolo com enquadramento COBS e verificação CRC16; um modelo em \textit{Simulink}/\textit{Stateflow} da máquina virtual, que precede o \textit{firmware}, com extensão ao bloco PID nos ensaios \textit{HIL}; e uma estratégia de validação em quatro níveis, com cobertura de todos os grupos do repertório de instruções.
+Este capítulo apresentou a implementação da solução cujos fundamentos foram estabelecidos no Capítulo~\ref{cap:fundamentacao}: um motor de execução \textit{fetch-decode-execute} com palavra-base de instrução de 32 \textit{bits} e despacho em tempo constante; blocos funcionais com estado segregado em mapas de memória de acesso validado; uma camada de abstração que concentra a dependência do STM32F767ZI e deixa o motor de execução portável; um protocolo com enquadramento COBS e verificação CRC16; um modelo em \textit{Simulink}/\textit{Stateflow} da máquina virtual, que precede o \textit{firmware}, com extensão ao bloco PID nos ensaios \textit{HIL}; e uma estratégia de validação em quatro níveis, com cobertura de todos os grupos do repertório de instruções.
 A execução dos casos de teste sobre o STM32F767ZI (Seção~\ref{sec:resultados-ensaios}) confirmou o comportamento especificado em todas as 220 verificações funcionais, rejeitou os 52 pacotes malformados com o código de \textit{NACK} esperado e mediu cerca de 37~$\mu$s por \textit{rung} de cinco instruções na configuração de depuração, além de revelar e permitir corrigir quatro defeitos de implementação.
-As escolhas de projeto e suas justificativas estão reunidas no Quadro~\ref{qua:escolhas-projeto}.
+As escolhas de projeto e suas justificativas estão reunidas nos Quadros~\ref{qua:escolhas-projeto} e~\ref{qua:escolhas-projeto-2}.
 
 \begin{quadrofixo}
     \centering
@@ -1098,6 +1113,20 @@ As escolhas de projeto e suas justificativas estão reunidas no Quadro~\ref{qua:
         \hline
         Temporização pela base de tempo do sistema & O intervalo independe do tamanho do programa. \\
         \hline
+    \end{tabular}
+
+    \captionof{quadro}{Escolhas de projeto e justificativas: arquitetura, memória e execução}
+    \label{qua:escolhas-projeto}
+    \fonte{Elaborado pelo autor (2026).}
+\end{quadrofixo}
+
+\begin{quadrofixo}
+    \centering
+    \small
+    \begin{tabular}{|p{4.7cm}|p{9.7cm}|}
+        \hline
+        Escolha & Justificativa \\
+        \hline
         PID com amostragem fixa & A variação do tempo de varredura não entra nos termos integral e derivativo \cite{astrom:2006}. \\
         \hline
         Derivativo sobre a variável de processo & Evita o pico de saída quando o \textit{setpoint} muda \cite{astrom:2006}. \\
@@ -1116,7 +1145,7 @@ As escolhas de projeto e suas justificativas estão reunidas no Quadro~\ref{qua:
         \hline
     \end{tabular}
 
-    \captionof{quadro}{Escolhas de projeto e justificativas}
-    \label{qua:escolhas-projeto}
+    \captionof{quadro}{Escolhas de projeto e justificativas: controle, comunicação e plataforma}
+    \label{qua:escolhas-projeto-2}
     \fonte{Elaborado pelo autor (2026).}
 \end{quadrofixo}
